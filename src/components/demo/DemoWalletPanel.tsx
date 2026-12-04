@@ -20,6 +20,7 @@ import {
   WALLET_HOME,
   type HeldCredential,
   type IssuerView,
+  type NameLookup,
   type WalletController,
   type WalletControllerEvent,
   type WalletControllerState,
@@ -30,7 +31,7 @@ import {
 import { certNetIssuerId, formatCountdown, secondsUntil } from '../../identra/verifierSession';
 import { DEMO_WALLET_PANEL_TRANSLATIONS, type DemoWalletPanelCopy } from '../../translations/demo/DemoWalletPanelTranslations';
 import CertNetTestBuildMarker, { CERTNET_TEST_BUILD } from '../CertNetTestBuildMarker';
-import IdentraIssuerId from '../IdentraIssuerId';
+import IdentraIssuerId, { IssuerNameText } from '../IdentraIssuerId';
 
 // The web trial wallet as a phone-shaped panel, laid out after the Identra app's wallet screens
 // (identra-app .review/wallet). Its behaviour lives in createWalletController (demoWalletModel.ts, tested);
@@ -171,12 +172,31 @@ function ScreenHeader({ title, onBack, backLabel }: { title: string; onBack?: ()
   );
 }
 
-function Working({ text, testId }: { text: string; testId: string }) {
+/** How long the wallet waits for CertNet before it says so (the answers that matter take about a second). */
+const SLOW_AFTER_MS = 4000;
+
+/**
+ * Said after a few seconds of waiting for CertNet, which may take up to about ten more when it hangs: the wallet has not
+ * stopped. Rendered only while the wait lasts, so its clock starts with the wait; a polite status for screen readers.
+ */
+export function SlowNote({ text, afterMs = SLOW_AFTER_MS }: { text: string; afterMs?: number }) {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setLate(true), afterMs);
+    return () => window.clearTimeout(timer);
+  }, [afterMs]);
+  return late ? <p role="status" className="type-body-sm text-center text-slate-600" data-testid="wallet-slow-certnet">{text}</p> : null;
+}
+
+function Working({ text, testId, slowText }: { text: string; testId: string; slowText?: string }) {
   return (
-    <p className="type-body flex min-h-40 items-center justify-center gap-2 text-slate-700" data-testid={testId}>
-      <Loader2 aria-hidden="true" className="h-5 w-5 text-[#354CE1] motion-safe:animate-spin" />
-      {text}
-    </p>
+    <div className="flex min-h-40 flex-col items-center justify-center gap-2" data-testid={testId}>
+      <p className="type-body flex items-center justify-center gap-2 text-slate-700">
+        <Loader2 aria-hidden="true" className="h-5 w-5 text-[#354CE1] motion-safe:animate-spin" />
+        {text}
+      </p>
+      {slowText && <SlowNote text={slowText} />}
+    </div>
   );
 }
 
@@ -203,21 +223,39 @@ const focusPin = () => window.requestAnimationFrame(() => {
 
 const claimText = (value: unknown): string | null => safeText(typeof value === 'number' ? String(value) : value, 200);
 
-const IDLE_STATE: WalletControllerState = { screen: WALLET_HOME, held: [], busy: false, checking: null, notes: {} };
+const IDLE_STATE: WalletControllerState = { screen: WALLET_HOME, held: [], busy: false, checking: null, notes: {}, lookup: null };
 
-/** A CertNet document's issuer: how it is looked up, then its complete identifier (that path has no name, ADR-0020). */
-function CertNetIssuer({ id, copy }: { id: string | null; copy: DemoWalletPanelCopy }) {
+/**
+ * A CertNet document's issuer: the name the recognising body wrote on CertNet when the lookup for this screen returned
+ * one, then how the issuer is looked up and its complete identifier (always shown: names on CertNet are not unique).
+ * `pending`: that lookup is still running (the identifier is already there).
+ */
+function CertNetIssuer({ id, name, pending, copy }: { id: string | null; name?: string | null; pending?: boolean; copy: DemoWalletPanelCopy }) {
   return (
-    <span className="type-body-sm block text-slate-600" data-testid="wallet-issuer-certnet">
-      <span className="block">{copy.issuerCertNet}</span>
-      {id && <IdentraIssuerId id={id} className="block text-slate-700" />}
+    <span className="block space-y-1" data-testid="wallet-issuer" data-named={name ? true : undefined}>
+      {pending && (
+        <span className="type-body-sm flex items-center gap-1.5 text-slate-600" role="status" data-testid="wallet-issuer-lookup">
+          <Loader2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#354CE1] motion-safe:animate-spin" />
+          {copy.lookingUpName}
+        </span>
+      )}
+      {name && (
+        <span className="block">
+          <span className={`type-card-title-sm block text-slate-900 ${apiText}`}><IssuerNameText name={name} /></span>
+        </span>
+      )}
+      <span className="type-body-sm block text-slate-600" data-testid="wallet-issuer-certnet">
+        <span className="block">{copy.issuerCertNet}</span>
+        {id && <IdentraIssuerId id={id} className="block text-slate-700" />}
+      </span>
+      {name && <span className="type-body-sm block text-slate-600" data-testid="wallet-issuer-name-note">{copy.issuerNameNote}</span>}
     </span>
   );
 }
 
-/** The issuer line of a document card: the trust-list name (X.509, as before) or the CertNet identifier. */
-export function IssuerLine({ issuer, copy, compact = false }: { issuer: IssuerView; copy: DemoWalletPanelCopy; compact?: boolean }) {
-  if (issuer.trustPath === 'did') return <CertNetIssuer id={issuer.did} copy={copy} />;
+/** The issuer line of a document card: the trust-list name (X.509, as before) or the CertNet identifier (with its CertNet name when there is one). */
+export function IssuerLine({ issuer, copy, compact = false, pending = false }: { issuer: IssuerView; copy: DemoWalletPanelCopy; compact?: boolean; pending?: boolean }) {
+  if (issuer.trustPath === 'did') return <CertNetIssuer id={issuer.did} name={issuer.name} pending={pending} copy={copy} />;
   return compact
     ? <span className={`type-body-sm block text-slate-600 ${apiText}`}>{issuer.name ?? copy.issuerUnknown}</span>
     : <p className={`type-body-sm text-slate-600 ${apiText}`}>{issuer.name ?? copy.issuerUnknown}</p>;
@@ -406,6 +444,9 @@ export default function DemoWalletPanel({ locale, inbox, generation, clockOffset
     const checkingThis = checking?.id === screen.credentialId;
     // What CertNet said at this document's last check, unless a new check is running.
     const note = checkingThis && !checking.failed ? undefined : notes[screen.credentialId];
+    // The CertNet name of this visit (or of the check just made), once CertNet has answered; until then the identifier alone.
+    const lookup = state.lookup?.id === screen.credentialId ? state.lookup : null;
+    const issuer = item && issuerView({ ...item.summary, issuerName: item.details?.issuerName, issuerDisplayName: lookup?.state === 'done' ? lookup.name : null });
     body = (
       <div className="space-y-4" data-testid="wallet-detail">
         <ScreenHeader title={copy.detailTitle} onBack={() => controller.home()} backLabel={copy.backToList} />
@@ -415,7 +456,7 @@ export default function DemoWalletPanel({ locale, inbox, generation, clockOffset
               <DocumentIcon />
               <div className="min-w-0">
                 <p className="type-card-title-sm text-[#0F1E36]">{documentName(item.summary.vct)}</p>
-                <IssuerLine issuer={issuerView({ ...item.summary, issuerName: item.details?.issuerName })} copy={copy} />
+                {issuer && <IssuerLine issuer={issuer} pending={lookup?.state === 'loading'} copy={copy} />}
               </div>
             </div>
             <section className={card} aria-labelledby="demo-wallet-validity">
@@ -432,14 +473,22 @@ export default function DemoWalletPanel({ locale, inbox, generation, clockOffset
                 {checkingThis && !checking.failed ? copy.checking : copy.checkAgain}
               </button>
             </section>
-            {item.summary.trustPath === 'did' && (
+            {lookup?.state === 'loading' && <SlowNote text={copy.slowCertNet} />}
+            {/* Said once the lookup has ended: whether CertNet holds a name decides which sentence is true. */}
+            {item.summary.trustPath === 'did' && lookup?.state !== 'loading' && (
               <p className="type-body-sm flex items-start gap-2 rounded-2xl bg-[#EEF1FF] px-4 py-3 text-slate-700" data-testid="wallet-certnet-about">
                 <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#354CE1]" />
-                <span>{copy.certnetAbout}</span>
+                <span>{issuer?.trustPath === 'did' && issuer.name ? copy.certnetAboutNamed : copy.certnetAbout}</span>
               </p>
             )}
             <section className={card} aria-labelledby="demo-wallet-fields">
               <h4 id="demo-wallet-fields" className="type-card-title-sm text-[#0F1E36]">{copy.fieldsSection}</h4>
+              {!item.details && lookup?.state === 'loading' && (
+                <p className="type-body-sm mt-2 flex items-center gap-1.5 text-slate-600" role="status" data-testid="wallet-reading-document">
+                  <Loader2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#354CE1] motion-safe:animate-spin" />
+                  {copy.readingDocument}
+                </p>
+              )}
               <dl className="mt-1 divide-y divide-slate-100">
                 {orderFields(Object.keys(claims)).map((name) => {
                   const value = claimText(claims[name]);
@@ -520,6 +569,7 @@ export default function DemoWalletPanel({ locale, inbox, generation, clockOffset
           {screen.busy && <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />}
           {screen.busy ? copy.accepting : copy.accept}
         </button>
+        {screen.busy && offer.issuerDid && <SlowNote text={copy.slowCertNet} />}
         {showIncomplete && <p className="type-body-sm text-center text-slate-600">{copy.pinIncomplete}</p>}
         <button type="button" onClick={() => controller.home()} disabled={screen.busy} className={quietButton} data-testid="wallet-cancel">{copy.cancel}</button>
       </>
@@ -529,20 +579,7 @@ export default function DemoWalletPanel({ locale, inbox, generation, clockOffset
       <div className="space-y-4 pt-4" data-testid="wallet-offer-saved">
         <span aria-hidden="true" className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><Check className="h-8 w-8" strokeWidth={3} /></span>
         <h3 id="demo-wallet-screen-title" tabIndex={-1} className="type-featured-title text-center text-[#0F1E36] focus:outline-none">{copy.savedTitle}</h3>
-        {screen.issuerName && (
-          <p className={`type-body text-center font-semibold text-[#0F1E36] ${apiText}`} data-testid="wallet-saved-issuer">{fill(copy.savedIssuer, { name: screen.issuerName })}</p>
-        )}
-        {screen.issuerDid ? (
-          <>
-            <div className="type-body text-center font-semibold text-[#0F1E36]" data-testid="wallet-saved-issuer-certnet">
-              <p>{screen.checked ? copy.savedIssuerCertNet : copy.savedIssuerCertNetUnchecked}</p>
-              <IdentraIssuerId id={screen.issuerDid} />
-            </div>
-            <p className="type-body text-center text-slate-700">{screen.checked ? copy.savedLeadCertNet : copy.savedLeadCertNetUnchecked}</p>
-          </>
-        ) : (
-          <p className="type-body text-center text-slate-700">{screen.checked ? copy.savedLead : copy.savedLeadUnchecked}</p>
-        )}
+        <SavedIssuer screen={screen} copy={copy} />
       </div>
     );
     actions = (
@@ -567,7 +604,7 @@ export default function DemoWalletPanel({ locale, inbox, generation, clockOffset
     body = (
       <div className="space-y-4">
         <ScreenHeader title={copy.presentTitle} onBack={() => controller.home()} backLabel={copy.backHome} />
-        <Working text={copy.checkingRequest} testId="wallet-request-checking" />
+        <Working text={copy.checkingRequest} testId="wallet-request-checking" slowText={held.some((item) => item.summary.trustPath === 'did') ? copy.slowCertNet : undefined} />
       </div>
     );
   } else if (screen.name === 'requestConsent') {
@@ -620,6 +657,36 @@ export default function DemoWalletPanel({ locale, inbox, generation, clockOffset
         <p className="type-body-sm mt-1 text-slate-700">{copy.honestyBody}</p>
       </div>
     </div>
+  );
+}
+
+/**
+ * Who issued the document, on the "saved" screen: the trust-list name (X.509); or, on the CertNet path, the name the
+ * recognising body wrote on CertNet when the check made at this receipt returned one, then the complete identifier
+ * (always) and who wrote the name. Then what the wallet established.
+ */
+export function SavedIssuer({ screen, copy }: { screen: Extract<WalletScreen, { name: 'offerSaved' }>; copy: DemoWalletPanelCopy }) {
+  return (
+    <>
+      {screen.issuerName && (
+        <p className={`type-body text-center font-semibold text-[#0F1E36] ${apiText}`} data-testid="wallet-saved-issuer">{fill(copy.savedIssuer, { name: screen.issuerName })}</p>
+      )}
+      {screen.issuerDid ? (
+        <>
+          {screen.issuerDisplayName && (
+            <p className={`type-card-title-sm text-center text-[#0F1E36] ${apiText}`} data-testid="wallet-saved-issuer-named"><IssuerNameText name={screen.issuerDisplayName} /></p>
+          )}
+          <div className="type-body text-center font-semibold text-[#0F1E36]" data-testid="wallet-saved-issuer-certnet">
+            <p>{screen.checked ? copy.savedIssuerCertNet : copy.savedIssuerCertNetUnchecked}</p>
+            <IdentraIssuerId id={screen.issuerDid} />
+          </div>
+          {screen.issuerDisplayName && <p className="type-body-sm text-center text-slate-600">{copy.issuerNameNote}</p>}
+          <p className="type-body text-center text-slate-700">{screen.checked ? copy.savedLeadCertNet : copy.savedLeadCertNetUnchecked}</p>
+        </>
+      ) : (
+        <p className="type-body text-center text-slate-700">{screen.checked ? copy.savedLead : copy.savedLeadUnchecked}</p>
+      )}
+    </>
   );
 }
 
@@ -773,7 +840,7 @@ export function RequestConsent({
               <DocumentIcon />
               <div className="min-w-0 space-y-0.5">
                 <p className="type-card-title-sm text-[#0F1E36]">{documentName(view.match.vct)}</p>
-                <IssuerLine issuer={issuerView(view.match)} copy={copy} />
+                <IssuerLine issuer={issuerView({ ...view.match, status: view.summary?.status })} copy={copy} />
                 {view.summary && <p className="type-body-sm text-slate-600">{fill(copy.receivedOn, { time: time.format(new Date(view.summary.createdAt)) })}</p>}
                 {/* Locked: the amber line below is the verifier's answer; this one is the wallet's own last check. */}
                 <StatusLine status={view.summary?.status ?? null} copy={copy} label={screen.delivered ? copy.ownCheckLabel : undefined} />

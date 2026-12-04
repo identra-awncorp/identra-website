@@ -34,8 +34,18 @@ export interface DemoWalletPanelCopy {
   issuerUnknown: string;
   /** A CertNet document: HOW its issuer is looked up (not whether it passed: the status says that), above its identifier. */
   issuerCertNet: string;
+  /** Under a CertNet issuer's identifier, when the lookup for this screen returned its name: who wrote that name. The name itself is shown above the identifier. */
+  issuerNameNote: string;
+  /** Where the name will appear, while the wallet asks CertNet for it. */
+  lookingUpName: string;
+  /** After a few seconds of waiting for CertNet: the wallet has not stopped. */
+  slowCertNet: string;
+  /** In place of the fields of a CertNet document whose details are still being read (the same wait for CertNet). */
+  readingDocument: string;
   /** What CertNet is, on the detail screen of such a document. */
   certnetAbout: string;
+  /** The same, when the name is shown: it was written by the recognising body, and the identifier stays because names can be shared. */
+  certnetAboutNamed: string;
   statusSection: string;
   checkedAt: string;
   checkAgain: string;
@@ -153,7 +163,12 @@ const vi: DemoWalletPanelCopy = {
   issuerLabel: 'Nơi cấp',
   issuerUnknown: 'Chưa xác nhận được nơi cấp',
   issuerCertNet: 'Nơi cấp tra cứu qua CertNet',
+  issuerNameNote: 'Tên này do bên công nhận ghi trên CertNet.',
+  lookingUpName: 'Đang tra tên nơi cấp trên CertNet…',
+  slowCertNet: 'CertNet đang trả lời chậm. Ví vẫn đang đợi, bạn có thể đợi thêm một lát.',
+  readingDocument: 'Đang đọc thông tin trên giấy tờ…',
   certnetAbout: 'Nơi cấp của giấy tờ này được kiểm tra qua CertNet, một sổ đăng ký nơi cấp giấy tờ đang thử nghiệm, thay cho danh sách của Identra. CertNet chưa ghi tên nơi cấp nên ví chỉ hiện mã định danh của họ.',
+  certnetAboutNamed: 'Nơi cấp của giấy tờ này được kiểm tra qua CertNet, một sổ đăng ký nơi cấp giấy tờ đang thử nghiệm, thay cho danh sách của Identra. Tên nơi cấp do bên công nhận ghi trên CertNet. Mã định danh luôn hiện kèm vì nhiều nơi cấp có thể trùng tên.',
   statusSection: 'Hiệu lực',
   checkedAt: 'Kiểm tra lần cuối lúc {time}',
   checkAgain: 'Kiểm tra lại',
@@ -161,7 +176,7 @@ const vi: DemoWalletPanelCopy = {
   checkFailed: 'Chưa kiểm tra được. Kiểm tra mạng rồi thử lại.',
   checkNotes: {
     certnetUnavailable: 'CertNet chưa trả lời nên ví chưa kiểm được nơi cấp. Hãy thử lại sau.',
-    issuerNotRecognised: 'CertNet không còn công nhận nơi cấp này cho loại giấy tờ này.',
+    issuerNotRecognised: 'Nơi cấp này không được CertNet công nhận cho loại giấy tờ này, hoặc đã hết thời hạn công nhận.',
   },
   backToList: 'Về danh sách giấy tờ',
   receiveTitle: 'Nhận giấy tờ',
@@ -247,6 +262,7 @@ const vi: DemoWalletPanelCopy = {
     network: 'Không kết nối được máy chủ Identra. Kiểm tra mạng rồi thử lại.',
     certnetUnavailable: 'CertNet chưa trả lời nên ví chưa kiểm được nơi cấp. Chưa có gì được lưu. Bấm Nhận giấy tờ để thử lại, không cần nhập lại mã PIN.',
     issuerError: 'Nơi cấp trả lời không như mong đợi. Hãy thử lại sau ít phút.',
+    issuerNotRecognised: 'Nơi cấp này không được CertNet công nhận cho loại giấy tờ này, hoặc đã hết thời hạn công nhận, nên ví không nhận giấy tờ.',
     credentialInvalid: 'Giấy tờ nhận được không qua được kiểm tra nên chưa được lưu.',
     storage: 'Ví thử chưa lưu hay mở được giấy tờ. Hãy thử lại.',
     requestInvalid: 'Yêu cầu này không đúng dạng nên ví không mở. Chưa có gì được gửi.',
@@ -303,7 +319,12 @@ const en: DemoWalletPanelCopy = {
   issuerLabel: 'Issued by',
   issuerUnknown: 'Issuer not confirmed yet',
   issuerCertNet: 'Issuer looked up through CertNet',
+  issuerNameNote: 'This name was recorded on CertNet by the body that recognises the issuer.',
+  lookingUpName: 'Looking up the issuer\'s name on CertNet…',
+  slowCertNet: 'CertNet is slow to answer. The wallet is still waiting; you can wait a little longer.',
+  readingDocument: 'Reading the document\'s details…',
   certnetAbout: 'This document\'s issuer is checked through CertNet, a register of document issuers being trialled, instead of Identra\'s list. CertNet records no name for the issuer yet, so the wallet shows only its identifier.',
+  certnetAboutNamed: 'This document\'s issuer is checked through CertNet, a register of document issuers being trialled, instead of Identra\'s list. The issuer\'s name was recorded on CertNet by the body that recognises it. The identifier is always shown with it because several issuers can share a name.',
   statusSection: 'Validity',
   checkedAt: 'Last checked at {time}',
   checkAgain: 'Check again',
@@ -311,7 +332,7 @@ const en: DemoWalletPanelCopy = {
   checkFailed: 'Could not check. Check your connection and try again.',
   checkNotes: {
     certnetUnavailable: 'CertNet is not answering, so the wallet could not check the issuer. Try again later.',
-    issuerNotRecognised: 'CertNet no longer recognises this issuer for this kind of document.',
+    issuerNotRecognised: 'CertNet does not recognise this issuer for this kind of document, or its recognition has ended.',
   },
   backToList: 'Back to my documents',
   receiveTitle: 'Receive a document',
@@ -397,6 +418,7 @@ const en: DemoWalletPanelCopy = {
     network: 'Cannot reach the Identra server. Check your connection and try again.',
     certnetUnavailable: 'CertNet is not answering, so the wallet could not check the issuer. Nothing was saved. Press Accept document to try again; you do not need the PIN again.',
     issuerError: 'The issuer answered in an unexpected way. Try again in a few minutes.',
+    issuerNotRecognised: 'CertNet does not recognise this issuer for this kind of document, or its recognition has ended, so the wallet did not accept the document.',
     credentialInvalid: 'The document received did not pass the checks, so it was not saved.',
     storage: 'The trial wallet could not save or open the document. Try again.',
     requestInvalid: 'This request is malformed, so the wallet does not open it. Nothing was sent.',

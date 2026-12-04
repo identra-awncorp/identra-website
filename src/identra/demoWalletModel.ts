@@ -14,9 +14,10 @@ import type {
   ResolvedOffer,
   ResolvedPresentation,
   Wallet,
+  WalletCredentialStatus,
   WalletErrorCode,
 } from '@identra/sdk-app';
-import { certNetIssuerId, truncateText } from './verifierSession';
+import { certNetIssuerId, certNetIssuerName, truncateText } from './verifierSession';
 import { UNSAFE_TEXT } from './schoolPortalClient';
 
 // What the web trial wallet shows, as stable keys and plain data: the screens it moves through, the
@@ -69,17 +70,35 @@ export const purposeText = (purpose: ResolvedPresentation['purpose'], locale: Wa
 
 /**
  * How a document's issuer was recognised, for display. `x509`: through its certificate and Identra's
- * trust list, with the trust-list name when the wallet could confirm it. `did`: through CertNet, shown by
- * its identifier only: that path has no name, and neither the issuer's own display name nor its web
- * address is ever shown as one (ADR-0020).
+ * trust list, with the trust-list name when the wallet could confirm it. `did`: through CertNet, shown by its
+ * identifier, complete, and, when the lookup made for this very screen returned one, by the name the recognising
+ * body wrote on CertNet (`name`, ADR-0020 decision 13: always with the identifier, since names are not unique).
+ * Neither the issuer's own display name nor its web address is ever shown as a name, and a name is never kept:
+ * the wallet asks CertNet each time.
  */
 export type IssuerView =
   | { trustPath: 'x509'; name: string | null }
-  | { trustPath: 'did'; did: string | null };
+  | { trustPath: 'did'; did: string | null; name?: string };
 
-export const issuerView = (source: { trustPath?: 'x509' | 'did'; issuerDid?: string | null; issuerName?: string | null }): IssuerView =>
+/** A document the wallet already knows failed its check: it shows no name for its issuer, only the identifier. */
+const FAILED_STATUSES: readonly (WalletCredentialStatus | null | undefined)[] = ['revoked', 'suspended', 'invalid'];
+
+/** The CertNet name to show, as the one key `name` (absent, not null, when there is none: the view is then today's). */
+const nameOf = (source: { issuerDisplayName?: string | null; status?: WalletCredentialStatus | null }): { name?: string } => {
+  const name = FAILED_STATUSES.includes(source.status) ? null : certNetIssuerName(source.issuerDisplayName);
+  return name === null ? {} : { name };
+};
+
+/** `issuerDisplayName` and `status` matter on the DID path only; `issuerName` (the trust list's) on the X.509 path only. */
+export const issuerView = (source: {
+  trustPath?: 'x509' | 'did';
+  issuerDid?: string | null;
+  issuerName?: string | null;
+  issuerDisplayName?: string | null;
+  status?: WalletCredentialStatus | null;
+}): IssuerView =>
   source.trustPath === 'did' || source.issuerDid
-    ? { trustPath: 'did', did: certNetIssuerId(source.issuerDid) }
+    ? { trustPath: 'did', did: certNetIssuerId(source.issuerDid), ...nameOf(source) }
     : { trustPath: 'x509', name: safeText(source.issuerName) };
 
 /** Why the last check of a CertNet document did not settle it, when the reason is CertNet's. X.509 documents get none. */
@@ -108,6 +127,8 @@ export const WALLET_PROBLEMS = [
   /** At receipt: CertNet did not answer, so the issuer is not checked yet; nothing stored, retry without the PIN. */
   'certnetUnavailable',
   'issuerError',
+  /** At receipt, on the CertNet path: CertNet does not recognise the issuer for this kind of document (or the recognition has lapsed): a final answer, nothing stored. */
+  'issuerNotRecognised',
   'credentialInvalid',
   'storage',
   'requestInvalid',
@@ -146,9 +167,17 @@ export const offerProblemFor = (code: WalletErrorCode): WalletProblem => {
   }
 };
 
-/** A failed accept: an issuer CertNet could not resolve is "not checked yet", not a network failure of Identra. */
-export const acceptProblemFor = (result: AcceptFailure): WalletProblem =>
-  result.checks?.some((check) => check.code === 'DID_RESOLUTION_UNAVAILABLE') ? 'certnetUnavailable' : offerProblemFor(result.code);
+/**
+ * A failed accept: an issuer CertNet could not resolve is "not checked yet", not a network failure of Identra; an issuer
+ * CertNet answered about (`ISSUER_NOT_TRUSTED` at the CertNet path's trust step, wrong kind of document or outside its
+ * recognition period) is "not recognised for this kind of document", a final answer.
+ */
+export const acceptProblemFor = (result: AcceptFailure): WalletProblem => {
+  const checks = result.checks ?? [];
+  if (checks.some((check) => check.code === 'DID_RESOLUTION_UNAVAILABLE')) return 'certnetUnavailable';
+  if (checks.some((check) => check.id === 'did_resolution') && checks.some((check) => check.id === 'issuer_trust' && !check.ok && check.code === 'ISSUER_NOT_TRUSTED')) return 'issuerNotRecognised';
+  return offerProblemFor(result.code);
+};
 
 export const requestProblemFor = (code: WalletErrorCode, stage: 'resolve' | 'submit'): WalletProblem => {
   if (stage === 'submit') {
@@ -276,9 +305,10 @@ export type WalletScreen =
   | { name: 'offerConsent'; offer: ResolvedOffer; busy: boolean; problem: WalletProblem | null }
   /**
    * `issuerName`: the trust-list name, known only once the wallet checked the issuer (null when it could not).
-   * `issuerDid`: a CertNet issuer's identifier, which then stands instead of a name (`issuerName` is null).
+   * `issuerDid`: a CertNet issuer's identifier, which then stands instead of a trust-list name (`issuerName` is null).
+   * `issuerDisplayName`: with it, the name the recognising body wrote on CertNet, from the check made at this receipt.
    */
-  | { name: 'offerSaved'; credentialId: string; checked: boolean; issuerName: string | null; issuerDid: string | null }
+  | { name: 'offerSaved'; credentialId: string; checked: boolean; issuerName: string | null; issuerDid: string | null; issuerDisplayName?: string }
   | { name: 'offerFailed'; problem: WalletProblem }
   | { name: 'requestChecking' }
   /**
@@ -339,6 +369,7 @@ export const walletReducer = (state: WalletScreen, event: WalletEvent): WalletSc
           checked: result.status === 'valid',
           issuerName: issuer.trustPath === 'x509' ? issuer.name : null,
           issuerDid: issuer.trustPath === 'did' ? issuer.did : null,
+          ...(issuer.trustPath === 'did' && issuer.did && issuer.name ? { issuerDisplayName: issuer.name } : {}),
         };
       }
       // A wrong PIN, a lost answer, a held token or an issuer CertNet did not resolve yet: the same offer
@@ -480,7 +511,15 @@ export interface WalletControllerState {
   checking: { id: string; failed: boolean } | null;
   /** Per document: why its last check through CertNet did not settle it (set by a check in this tab). */
   notes: Readonly<Record<string, WalletCheckNote>>;
+  /**
+   * The CertNet name of the CertNet document the detail screen shows, from a lookup started when that screen opened
+   * (or by "Check again"): `loading` until CertNet answers (up to about ten seconds when it hangs), then the name or
+   * null. Never kept from an earlier visit: opening the screen again starts a new lookup.
+   */
+  lookup: NameLookup | null;
 }
+
+export type NameLookup = { id: string; state: 'loading' } | { id: string; state: 'done'; name: string | null };
 
 export type WalletLike = Pick<Wallet, 'offers' | 'credentials' | 'presentations'>;
 
@@ -501,7 +540,7 @@ export const createWalletController = (
   onEvent: (event: WalletControllerEvent) => void,
   locale: () => WalletLocale,
 ) => {
-  let state: WalletControllerState = { screen: WALLET_HOME, held: [], busy: false, checking: null, notes: {} };
+  let state: WalletControllerState = { screen: WALLET_HOME, held: [], busy: false, checking: null, notes: {}, lookup: null };
   const listeners = new Set<() => void>();
   let operation = 0;
   let inFlight = false;
@@ -517,14 +556,43 @@ export const createWalletController = (
   };
   const dispatch = (event: WalletEvent) => set({ screen: walletReducer(state.screen, event) });
 
+  const newestFirst = (items: HeldCredential[]) => [...items].sort((a, b) => Date.parse(b.summary.createdAt) - Date.parse(a.summary.createdAt));
+  /** A document's details as the wallet keeps them: never with a CertNet name (that comes from a lookup made for the screen). */
+  const withoutName = (credential: CredentialDetails): CredentialDetails => {
+    const { issuerDisplayName: _askedNow, ...rest } = credential;
+    return rest;
+  };
+
   const refreshHeld = async () => {
     const summaries = await wallet.credentials.list();
+    const known = new Map(state.held.map((item) => [item.summary.id, item.details]));
+    // At once: every document that needs no lookup to be listed (a CertNet one is listed by its identifier; its claims
+    // follow), so a slow CertNet never leaves a wallet that holds documents looking empty.
+    set({ held: newestFirst(summaries.filter((summary) => summary.trustPath === 'did' || known.get(summary.id)).map((summary) => ({ summary, details: known.get(summary.id) ?? null }))) });
     const held = await Promise.all(summaries.map(async (summary) => {
+      const before = known.get(summary.id);
+      // A CertNet document's claims never change, and reading it again asks CertNet for a name nobody reads from here.
+      if (summary.trustPath === 'did' && before) return { summary, details: before };
       const result = await wallet.credentials.get(summary.id);
-      return { summary, details: result.ok ? result.credential : null };
+      return { summary, details: result.ok ? withoutName(result.credential) : null };
     }));
-    set({ held: held.sort((a, b) => Date.parse(b.summary.createdAt) - Date.parse(a.summary.createdAt)) });
+    set({ held: newestFirst(held) });
     return held;
+  };
+
+  let lookups = 0;
+  const isCertNetDocument = (credentialId: string) => state.held.find((item) => item.summary.id === credentialId)?.summary.trustPath === 'did';
+  /** The detail screen's name for a CertNet document: a fresh `get` (one CertNet question), shown while it is the latest. */
+  const lookUpName = async (credentialId: string) => {
+    const lookup = ++lookups;
+    set({ lookup: { id: credentialId, state: 'loading' } });
+    const result = await wallet.credentials.get(credentialId);
+    if (lookup !== lookups) return;
+    set({
+      lookup: { id: credentialId, state: 'done', name: result.ok ? result.credential.issuerDisplayName ?? null : null },
+      // The claims come with it when the document was listed before they were read.
+      held: result.ok ? state.held.map((item) => (item.summary.id === credentialId && !item.details ? { ...item, details: withoutName(result.credential) } : item)) : state.held,
+    });
   };
 
   /** Re-checks a stored document and keeps CertNet's part of the answer for the detail screen. */
@@ -681,12 +749,18 @@ export const createWalletController = (
 
     openDetail(credentialId: string) {
       if (inFlight) return;
+      // The name is looked up now, for this visit (the screen shows the document at once, the name when CertNet answers).
+      if (isCertNetDocument(credentialId)) void lookUpName(credentialId);
       dispatch({ type: 'openDetail', credentialId });
     },
 
     async checkAgain(credentialId: string) {
-      set({ checking: { id: credentialId, failed: false } });
+      const certnet = isCertNetDocument(credentialId);
+      // The check asks CertNet again: the name shown until now is not shown while the answer is pending.
+      const lookup = certnet ? ++lookups : lookups;
+      set({ checking: { id: credentialId, failed: false }, ...(certnet ? { lookup: { id: credentialId, state: 'loading' as const } } : {}) });
       const result = await recheck(credentialId);
+      if (certnet && lookup === lookups) set({ lookup: { id: credentialId, state: 'done', name: result.ok ? result.issuerDisplayName ?? null : null } });
       set({ checking: result.ok && result.status !== 'unknown' ? null : { id: credentialId, failed: true } });
     },
   };

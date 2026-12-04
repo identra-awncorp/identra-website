@@ -6,7 +6,11 @@
 // Every verification code has a plain-language sentence in every locale; nothing falls through to a raw code.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import type { SessionResult } from '@identra/sdk-client';
 import { ErrorCodes } from '@identra/sdk-core';
+import { ApplyJobVerifierResult } from '../src/components/demo/ApplyJobVerifierDialog';
 import {
   ALL_ERROR_CODES,
   KNOWN_CHECK_IDS,
@@ -76,4 +80,49 @@ test('check rows: passed, failed with a reason from the code, skipped, unknown i
     { labelKey: 'holder_binding', outcome: 'skipped', reasonKey: null },
     { labelKey: 'other', outcome: 'failed', reasonKey: 'UNKNOWN' },
   ]);
+});
+
+// ---- Result screens of the employer dialog (LG-01, LG-17, LG-18/LG-29, LG-32) ----------------------------------
+
+const render = (result: SessionResult, locale: typeof LOCALES[number] = 'vi') =>
+  renderToStaticMarkup(createElement(ApplyJobVerifierResult, { result, copy: APPLY_JOB_VERIFIER_DIALOG_TRANSLATIONS[locale], language: locale, verifierName: 'Nhà tuyển dụng mẫu (DEMO)' }));
+const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').replace(/&#x27;/g, '\'');
+const verifiedAt = '2026-11-19T01:00:00.000Z';
+const allOk = (['structure', 'algorithm', 'certificate_chain', 'signature', 'validity_time', 'credential_type', 'issuer_trust', 'status', 'holder_binding'] as const).map((id) => ({ id, ok: true, code: null }));
+
+test('LG-01: a locked code reads as a problem of the code, with no diploma verdict and no list of steps', () => {
+  const html = render({ ok: false, checks: [{ id: 'holder_binding', ok: false, code: 'TOO_MANY_ATTEMPTS' }], verifiedAt });
+  const shown = text(html);
+  assert.ok(shown.includes('Mã này không dùng được nữa'));
+  assert.ok(shown.includes('Trang đã nhận quá nhiều câu trả lời không hợp lệ cho mã này, nên mã bị khóa. Bằng của bạn chưa được kiểm. Hãy tạo mã mới.'));
+  for (const forbidden of ['Không xác nhận được bằng này', 'Bằng này không dùng được cho hồ sơ', 'Đã nhập sai quá nhiều lần', 'Các bước kiểm tra', 'Kết quả kiểm tra']) {
+    assert.ok(!shown.includes(forbidden), forbidden);
+  }
+  // Every language has the sentences.
+  for (const locale of LOCALES) assert.ok(APPLY_JOB_VERIFIER_DIALOG_TRANSLATIONS[locale].lockedBody.length > 20, locale);
+});
+
+test('LG-17: a verified result asks the employer to match the name with the applicant', () => {
+  const html = render({ ok: true, checks: allOk, claims: { ho_ten: 'Nguyễn Minh Mẫu', nganh: 'Công nghệ thông tin' }, issuer: { maToChuc: 'VATVN-0123456789', ten: 'Trường Mẫu' }, verifiedAt });
+  assert.ok(text(html).includes('Hãy đối chiếu họ tên này với người đang ứng tuyển.'));
+  // A failure shows no name and no hint.
+  const failed = render({ ok: false, checks: allOk.map((c) => (c.id === 'status' ? { id: 'status' as const, ok: false, code: 'REVOKED' as never } : c)), verifiedAt });
+  assert.ok(!text(failed).includes('đối chiếu'));
+});
+
+test('LG-18/LG-29: the "scanned" waiting sentence is neutral in every language: it does not claim a wallet opened it', () => {
+  assert.equal(APPLY_JOB_VERIFIER_DIALOG_TRANSLATIONS.vi.statusRetrieved, 'Mã đã được quét. Đang chờ câu trả lời từ điện thoại của người ứng tuyển.');
+  assert.ok(!/Ví đã mở yêu cầu/.test(APPLY_JOB_VERIFIER_DIALOG_TRANSLATIONS.vi.statusRetrieved));
+  assert.ok(!/opened the request|abrió la solicitud|開きました|geöffnet/.test(LOCALES.map((l) => APPLY_JOB_VERIFIER_DIALOG_TRANSLATIONS[l].statusRetrieved).join(' ')));
+});
+
+test('LG-32: a suspension or an unrecognised issuer is not worded as the final word on the diploma', () => {
+  const failedWith = (id: 'status' | 'issuer_trust', code: string): SessionResult => ({ ok: false, checks: allOk.map((c) => (c.id === id ? { id, ok: false, code: code as never } : c)), verifiedAt });
+  const suspended = text(render(failedWith('status', 'SUSPENDED')));
+  assert.ok(suspended.includes('Lúc này bằng này chưa dùng được cho hồ sơ (nơi cấp đang tạm dừng bằng). Bạn vẫn có thể tự điền hồ sơ.'));
+  const untrusted = text(render(failedWith('issuer_trust', 'ISSUER_NOT_TRUSTED')));
+  assert.ok(untrusted.includes('Lúc này bằng này chưa dùng được cho hồ sơ (nơi cấp chưa được công nhận). Bạn vẫn có thể tự điền hồ sơ.'));
+  // A revoked diploma stays final.
+  const revoked = text(render(failedWith('status', 'REVOKED')));
+  assert.ok(revoked.includes('Bằng này không dùng được cho hồ sơ. Bạn vẫn có thể tự điền hồ sơ.'));
 });

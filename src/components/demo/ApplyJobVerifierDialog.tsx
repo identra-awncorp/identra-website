@@ -20,7 +20,9 @@ import {
   groupCheckRows,
   INITIAL_VERIFIER_STEP_STATE,
   isCertNetResult,
+  failureHintFor,
   isFinalFailure,
+  isSessionLockedResult,
   isUncheckedResult,
   isUncheckedRow,
   runVerifierSession,
@@ -44,6 +46,8 @@ import IdentraIssuerId, { IssuerIdText, IssuerNameText } from '../IdentraIssuerI
 import IdentraOrganisationName from '../IdentraOrganisationName';
 import IdentraQrCode from '../IdentraQrCode';
 import IdentraWalletLink from '../IdentraWalletLink';
+
+const FAILURE_HINT_KEYS = { retry: 'failedRetryHint', suspended: 'failedSuspendedHint', untrusted: 'failedUntrustedHint', final: 'failedFinalHint' } as const;
 
 const verifierClient = createVerifierClient({ baseUrl: IDENTRA_API_URL, apiOrigin: IDENTRA_API_ORIGIN });
 
@@ -132,6 +136,20 @@ export function ApplyJobVerifierResult({
   // Failed only because a service did not answer: "could not be checked right now", in amber, not "invalid".
   const unchecked = !result.ok && isUncheckedResult(rows);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  // Ten invalid answers locked the code: nothing was presented, so nothing is said about a diploma (LG-01).
+  if (!result.ok && isSessionLockedResult(rows)) {
+    return (
+      <div className="space-y-5">
+        <div className="flex items-start gap-3 rounded-2xl bg-amber-50 p-4 text-amber-950" data-outcome="locked">
+          <AlertTriangle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+          <div className="min-w-0 space-y-1">
+            <h3 id="apply-job-verifier-outcome" tabIndex={-1} className="type-card-title focus:outline-none">{copy.lockedTitle}</h3>
+            <p className="type-body">{copy.lockedBody}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
   const fields = result.ok ? toSharedFields(result.claims) : [];
   // The CertNet path (ADR-0020) has no issuer name: a success shows the identifier, never a self-declared name.
   const certnet = isCertNetResult(result);
@@ -162,7 +180,7 @@ export function ApplyJobVerifierResult({
           </h3>
           <p className="type-body">{result.ok ? copy.verifiedBody : copy.reasons[failure?.reasonKey ?? 'UNKNOWN']}</p>
           {!result.ok && showFailureHint && (
-            <p className="type-body">{isFinalFailure(rows) ? copy.failedFinalHint : copy.failedRetryHint}</p>
+            <p className="type-body">{copy[FAILURE_HINT_KEYS[failureHintFor(rows)]]}</p>
           )}
         </div>
       </div>
@@ -178,6 +196,7 @@ export function ApplyJobVerifierResult({
               </div>
             ))}
           </dl>
+          {fields.some((field) => field.key === 'ho_ten') && <p className="type-body-sm text-slate-600" data-testid="verifier-match-name">{copy.matchNameHint}</p>}
         </section>
       )}
 
@@ -361,7 +380,7 @@ export default function ApplyJobVerifierDialog({ onClose, onUseResult, onSettled
       : state.phase === 'verified'
         ? copy.verifiedTitle
         : state.phase === 'failed'
-          ? isUncheckedResult(toCheckRows(state.result)) ? copy.uncheckedTitle : copy.failedTitle
+          ? isSessionLockedResult(toCheckRows(state.result)) ? copy.lockedTitle : isUncheckedResult(toCheckRows(state.result)) ? copy.uncheckedTitle : copy.failedTitle
           : state.phase === 'expired'
             ? copy.expiredTitle
             : state.phase === 'error'
@@ -511,6 +530,14 @@ export default function ApplyJobVerifierDialog({ onClose, onUseResult, onSettled
                   {state.phase === 'verified' ? (
                     <>
                       <button type="button" onClick={() => onUseResult(state.result)} className={primaryButton}>{copy.useData}</button>
+                      <button type="button" onClick={onFillManually} className={secondaryButton}>{copy.fillManually}</button>
+                    </>
+                  ) : isSessionLockedResult(toCheckRows(state.result)) ? (
+                    <>
+                      <button type="button" onClick={start} className={primaryButton}>
+                        <RefreshCw aria-hidden="true" className="h-4 w-4" />
+                        {copy.newCode}
+                      </button>
                       <button type="button" onClick={onFillManually} className={secondaryButton}>{copy.fillManually}</button>
                     </>
                   ) : isFinalFailure(toCheckRows(state.result)) ? (

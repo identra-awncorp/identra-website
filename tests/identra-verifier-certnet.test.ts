@@ -175,7 +175,7 @@ for (const { id, code, reason, final, unchecked } of failures) {
       const groupOutcome = html.match(/data-group="signer" data-outcome="(\w+)"/)?.[1];
       if (id !== 'status') assert.equal(groupOutcome, unchecked ? 'unchecked' : 'failed', `${locale}: signer group`);
       assert.ok(text.includes(copy.reasons[reason]), `${locale}: the headline says why`);
-      assert.ok(text.includes(final ? copy.failedFinalHint : copy.failedRetryHint), `${locale}: ${final ? 'final' : 'retry'} hint`);
+      assert.ok(text.includes(!final ? copy.failedRetryHint : reason === 'CERTNET_ISSUER_NOT_TRUSTED' ? copy.failedUntrustedHint : copy.failedFinalHint), `${locale}: ${final ? 'final' : 'retry'} hint`);
       assert.ok(text.includes(copy.certnetNote), `${locale}: CertNet explained where it appears`);
       assert.ok(text.includes(copy.checks.did_resolution) && !text.includes(copy.checks.certificate_chain), locale);
       assert.ok(text.includes(copy.groups.signerCertNet), `${locale}: the signer line of this path`);

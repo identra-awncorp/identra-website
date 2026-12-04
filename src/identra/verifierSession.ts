@@ -35,6 +35,8 @@ export type VerifierStepState =
       reconnecting: boolean;
     }
   | { phase: 'verified' | 'failed'; sessionId: string; verifierName: string; result: SessionResult }
+  /** A phone that scanned the code answered "do not share" (LG-14): nothing was checked, there is no result. */
+  | { phase: 'declined'; sessionId: string }
   | { phase: 'expired' }
   | { phase: 'error'; problem: VerifierProblem; retryAt: number | null };
 
@@ -42,6 +44,8 @@ export type VerifierStepEvent =
   | { type: 'start' }
   | { type: 'created'; sessionId: string; qr: string; expiresAt: string; clockOffsetMs: number }
   | { type: 'update'; session: VerificationSession; clockOffsetMs: number }
+  /** A final answer of another session the dialog still follows (an older code a phone had scanned): the first one wins. */
+  | { type: 'answer'; session: VerificationSession }
   | { type: 'retrying' }
   | { type: 'recovered' }
   | { type: 'expired' }
@@ -50,6 +54,23 @@ export type VerifierStepEvent =
   | { type: 'reset' };
 
 export const INITIAL_VERIFIER_STEP_STATE: VerifierStepState = { phase: 'idle' };
+
+/** The final state a session's answer leads to (a result, or a decline), or null while it has none. */
+const answerState = (session: VerificationSession): VerifierStepState | null => {
+  if (session.status === 'declined') return { phase: 'declined', sessionId: session.id };
+  if ((session.status === 'verified' || session.status === 'failed') && session.result) {
+    // The result decides the outcome; the client already rejects a status that disagrees with it.
+    return {
+      phase: session.result.ok ? 'verified' : 'failed',
+      sessionId: session.id,
+      verifierName: session.verifier.name,
+      result: session.result,
+    };
+  }
+  return null;
+};
+
+export const isAnswered = (session: VerificationSession): boolean => answerState(session) !== null;
 
 export const verifierStepReducer = (state: VerifierStepState, event: VerifierStepEvent): VerifierStepState => {
   switch (event.type) {
@@ -84,15 +105,8 @@ export const verifierStepReducer = (state: VerifierStepState, event: VerifierSte
       if (state.phase !== 'waiting' || event.session.id !== state.sessionId) return state;
       const { session } = event;
       if (session.status === 'expired') return { phase: 'expired' };
-      if ((session.status === 'verified' || session.status === 'failed') && session.result) {
-        // The result decides the outcome; the client already rejects a status that disagrees with it.
-        return {
-          phase: session.result.ok ? 'verified' : 'failed',
-          sessionId: session.id,
-          verifierName: session.verifier.name,
-          result: session.result,
-        };
-      }
+      const answered = answerState(session);
+      if (answered) return answered;
       if (session.status === 'pending' || session.status === 'request_retrieved') {
         return {
           ...state,
@@ -103,6 +117,10 @@ export const verifierStepReducer = (state: VerifierStepState, event: VerifierSte
         };
       }
       return state;
+    }
+    case 'answer': {
+      if (state.phase === 'idle' || state.phase === 'verified' || state.phase === 'failed' || state.phase === 'declined') return state;
+      return answerState(event.session) ?? state;
     }
     default:
       return state;
@@ -214,7 +232,7 @@ export const ALL_ERROR_CODES = [
   'OFFER_INVALID', 'TRUST_PATH_UNSUPPORTED', 'URL_NOT_ALLOWED', 'TX_CODE_WRONG', 'TX_CODE_REQUIRED', 'OFFER_EXPIRED', 'NETWORK_ERROR', 'ISSUER_ERROR',
   'CREDENTIAL_INVALID', 'CNF_MISMATCH', 'CLAIMS_INCOMPLETE', 'STORAGE_ERROR', 'CREDENTIAL_NOT_FOUND',
   'QUERY_NOT_SATISFIED', 'TOO_MANY_ATTEMPTS', 'REQUEST_INVALID', 'REQUEST_EXPIRED', 'VERIFIER_ERROR', 'KEY_INVALIDATED',
-  'USER_CANCELLED', 'DEVICE_LOCKED',
+  'USER_CANCELLED', 'DEVICE_LOCKED', 'OFFER_LOCKED', 'REQUEST_ANSWERED', 'ACCESS_DENIED',
 ] as const satisfies readonly ErrorCode[];
 
 /** Failures that may pass on a later try (a service did not answer); every other failure is final for this diploma. */
@@ -309,6 +327,23 @@ export const firstFailure = (rows: CheckRow[]): CheckRow | null => rows.find((ro
 export const isFinalFailure = (rows: CheckRow[]): boolean => {
   const failure = firstFailure(rows);
   return failure !== null && !RETRYABLE_REASONS.has(failure.reasonKey ?? 'UNKNOWN');
+};
+
+/**
+ * A result whose only failing step is `holder_binding: TOO_MANY_ATTEMPTS`: ten invalid answers reached the code (anyone
+ * holding its QR can send them), so the session is locked. No diploma was ever presented: it is a problem of the
+ * session, never of a diploma (LG-01).
+ */
+export const isSessionLockedResult = (rows: CheckRow[]): boolean => {
+  const failed = rows.filter((row) => row.outcome === 'failed');
+  return failed.length === 1 && failed[0]!.labelKey === 'holder_binding' && failed[0]!.reasonKey === 'TOO_MANY_ATTEMPTS';
+};
+
+/** Which sentence follows a failed result: the issuer or the recognising body can still change SUSPENDED and untrusted (LG-32). */
+export const failureHintFor = (rows: CheckRow[]): 'retry' | 'suspended' | 'untrusted' | 'final' => {
+  if (!isFinalFailure(rows)) return 'retry';
+  const reason = firstFailure(rows)?.reasonKey;
+  return reason === 'SUSPENDED' ? 'suspended' : reason === 'ISSUER_NOT_TRUSTED' || reason === 'CERTNET_ISSUER_NOT_TRUSTED' ? 'untrusted' : 'final';
 };
 
 export const DIPLOMA_CLAIM_KEYS = ['ho_ten', 'nganh', 'hang_tot_nghiep', 'nam_tot_nghiep'] as const;

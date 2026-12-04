@@ -16,8 +16,10 @@ import {
   type VerifierClient,
 } from '@identra/sdk-client';
 import {
+  failureHintFor,
   INITIAL_VERIFIER_STEP_STATE,
   isFinalFailure,
+  isSessionLockedResult,
   problemFor,
   runVerifierSession,
   secondsUntil,
@@ -81,6 +83,7 @@ const fakeClient = (overrides: Partial<VerifierClient>): VerifierClient => ({
   createSession: async () => ({ id: ID, qr: QR, expiresAt: FUTURE, serverTime: NOW_ISO() }),
   getSession: async () => session('pending'),
   watchSession: async () => session('pending'),
+  cancelSession: async () => undefined,
   ...overrides,
 });
 
@@ -290,4 +293,61 @@ test('run with a fake clock: the dialog reaches "expired" without waiting five m
   const count = requests.length;
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(requests.length, count);
+});
+
+// ---- LG-01: a locked code is a problem of the code, never of a diploma ----------------------------------------
+
+const lockedResult: SessionResult = {
+  ok: false,
+  checks: [{ id: 'holder_binding', ok: false, code: 'TOO_MANY_ATTEMPTS' }],
+  verifiedAt: '2026-11-19T01:00:00.000Z',
+};
+
+test('LG-01 classifier: only a result whose single failing step is holder_binding TOO_MANY_ATTEMPTS is a locked session', () => {
+  assert.equal(isSessionLockedResult(toCheckRows(lockedResult)), true);
+  // Other single failures, and a lock mixed with a real failure, are not "locked".
+  assert.equal(isSessionLockedResult(toCheckRows(revokedResult)), false);
+  assert.equal(isSessionLockedResult(toCheckRows(failedWith('TOO_MANY_ATTEMPTS'))), false);
+  assert.equal(isSessionLockedResult(toCheckRows({ ...lockedResult, checks: [...lockedResult.checks, { id: 'status', ok: false, code: 'REVOKED' }] })), false);
+  assert.equal(isSessionLockedResult(toCheckRows(passedResult)), false);
+});
+
+// ---- LG-32: a suspension or an unrecognised issuer is not the last word -------------------------------------------
+
+test('LG-32: the hint under a failure says which cases may change (suspended, untrusted issuer)', () => {
+  assert.equal(failureHintFor(toCheckRows(failedWith('REVOKED'))), 'final');
+  assert.equal(failureHintFor(toCheckRows(failedWith('SUSPENDED'))), 'suspended');
+  assert.equal(failureHintFor(toCheckRows({ checks: okChecks.map((c) => (c.id === 'issuer_trust' ? { id: 'issuer_trust', ok: false, code: 'ISSUER_NOT_TRUSTED' as never } : c)) })), 'untrusted');
+  assert.equal(failureHintFor(toCheckRows({ trustPath: 'did', checks: [{ id: 'did_resolution', ok: true, code: null }, { id: 'issuer_trust', ok: false, code: 'ISSUER_NOT_TRUSTED' as never }] })), 'untrusted');
+  assert.equal(failureHintFor(toCheckRows(failedWith('STATUS_UNAVAILABLE'))), 'retry');
+});
+
+// ---- LG-14 and LG-04: a decline is final without a result; the first final answer of any followed session wins ----
+
+test('LG-14: a declined session ends the wait without a result', () => {
+  const waiting = reduce([{ type: 'start' }, created]);
+  const declined = verifierStepReducer(waiting, update(session('declined')));
+  assert.deepEqual(declined, { phase: 'declined', sessionId: ID });
+  // A decline is final: nothing after it changes it.
+  assert.equal(verifierStepReducer(declined, update(session('verified', passedResult))), declined);
+});
+
+test('LG-04: an answer of another followed session wins until a first final answer is shown; later ones are dropped', () => {
+  const OLD = 'old_0123456789abcdef';
+  const waiting = reduce([{ type: 'start' }, created]);
+  const oldVerified: VerificationSession = { ...session('verified', passedResult), id: OLD };
+  const shown = verifierStepReducer(waiting, { type: 'answer', session: oldVerified });
+  assert.equal(shown.phase, 'verified');
+  assert.equal(shown.phase === 'verified' && shown.sessionId, OLD);
+  // First wins: the current session's later result, or another answer, does not replace it.
+  assert.equal(verifierStepReducer(shown, { type: 'answer', session: { ...session('failed', revokedResult) } }), shown);
+  assert.equal(verifierStepReducer(shown, update(session('failed', revokedResult))), shown);
+  // It also wins over a new code that could not be made (error) or already ended (expired).
+  const errored = verifierStepReducer(reduce([{ type: 'start' }]), { type: 'error', problem: 'rate_limited' });
+  assert.equal(verifierStepReducer(errored, { type: 'answer', session: oldVerified }).phase, 'verified');
+  assert.equal(verifierStepReducer(reduce([{ type: 'start' }]), { type: 'answer', session: { ...session('declined'), id: OLD } }).phase, 'declined');
+  // Not an answer (still waiting, or expired): ignored.
+  assert.equal(verifierStepReducer(waiting, { type: 'answer', session: { ...session('request_retrieved'), id: OLD } }), waiting);
+  assert.equal(verifierStepReducer(waiting, { type: 'answer', session: { ...session('expired'), id: OLD } }), waiting);
+  assert.equal(verifierStepReducer(INITIAL_VERIFIER_STEP_STATE, { type: 'answer', session: oldVerified }), INITIAL_VERIFIER_STEP_STATE);
 });

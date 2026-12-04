@@ -110,14 +110,24 @@ function ServerCountdown({ expiresAt, offsetMs, template }: { expiresAt: string;
 }
 
 /** The Identra app is not published yet: say so wherever the portal asks for it, and offer the web trial wallet. */
-function NoAppNote({ copy, trialWalletPath }: { copy: SchoolPortalPageCopy; trialWalletPath: string }) {
+export function NoAppNote({ copy, trialWalletPath, keepCode = false }: { copy: SchoolPortalPageCopy; trialWalletPath: string; keepCode?: boolean }) {
   return (
     <div className="rounded-2xl bg-white/70 px-4 py-3" data-testid="portal-no-app">
       <p className="type-body font-semibold text-[#0F1E36]">{copy.noAppTitle}</p>
       <p className="type-body-sm mt-0.5 text-slate-700">{copy.noAppBody}</p>
-      <Link to={trialWalletPath} data-testid="portal-trial-wallet" className={`type-control mt-1 inline-flex min-h-11 items-center text-[#2539BE] underline underline-offset-2 hover:no-underline ${focusRing}`}>
-        {copy.noAppAction}
-      </Link>
+      {keepCode ? (
+        // A live code: leaving this page cancels it (pagehide), so the trial wallet opens in a new tab.
+        <>
+          <a href={trialWalletPath} target="_blank" rel="noopener" data-testid="portal-trial-wallet" className={`type-control mt-1 inline-flex min-h-11 items-center text-[#2539BE] underline underline-offset-2 hover:no-underline ${focusRing}`}>
+            {copy.noAppAction}
+          </a>
+          <p className="type-body-sm text-slate-700" data-testid="portal-trial-wallet-note">{copy.noAppNewTab}</p>
+        </>
+      ) : (
+        <Link to={trialWalletPath} data-testid="portal-trial-wallet" className={`type-control mt-1 inline-flex min-h-11 items-center text-[#2539BE] underline underline-offset-2 hover:no-underline ${focusRing}`}>
+          {copy.noAppAction}
+        </Link>
+      )}
     </div>
   );
 }
@@ -555,7 +565,7 @@ function StudentView({
                     <ol className="type-body mt-2 list-decimal space-y-1.5 pl-5 text-slate-700">
                       {copy.firstTimeSteps.map((step) => <li key={step}>{step}</li>)}
                     </ol>
-                    <div className="mt-3 rounded-2xl bg-[#E2E6FF]"><NoAppNote copy={copy} trialWalletPath={trialWalletPath} /></div>
+                    <div className="mt-3 rounded-2xl bg-[#E2E6FF]"><NoAppNote copy={copy} trialWalletPath={trialWalletPath} keepCode /></div>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-4">
                     <button type="button" onClick={() => void createOffer()} className={secondaryButton} data-testid="portal-offer-new">

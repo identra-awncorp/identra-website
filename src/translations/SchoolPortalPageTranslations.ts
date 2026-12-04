@@ -89,6 +89,8 @@ export interface SchoolPortalPageCopy {
   noAppTitle: string;
   noAppBody: string;
   noAppAction: string;
+  /** Under the link while a code is live: the link opens a new tab so the code is kept. */
+  noAppNewTab: string;
   firstTimeSteps: readonly string[];
   myDiplomasTitle: string;
   myDiplomasNote: string;
@@ -230,6 +232,7 @@ const vi: SchoolPortalPageCopy = {
   noAppTitle: 'Chưa có ứng dụng?',
   noAppBody: 'Ứng dụng Identra đang được thử nghiệm nội bộ, chưa có trên App Store hay Google Play. Bạn vẫn thử được trọn quy trình với ví thử trên web, có hướng dẫn từng bước.',
   noAppAction: 'Dùng ví thử trên web',
+  noAppNewTab: 'Mở ở tab mới; mã ở trên vẫn giữ. Ví thử có cổng trường riêng nên bạn vẫn phải đăng nhập ở đó.',
   firstTimeSteps: [
     'Mở ứng dụng Identra trên điện thoại và chọn Quét mã.',
     'Hướng camera vào mã QR ở trên.',
@@ -413,6 +416,7 @@ const en: SchoolPortalPageCopy = {
   noAppTitle: 'No app yet?',
   noAppBody: 'The Identra app is in internal testing and not yet on the App Store or Google Play. You can still try the whole flow with the web trial wallet, guided step by step.',
   noAppAction: 'Use the web trial wallet',
+  noAppNewTab: 'Opens in a new tab; the code above is kept. The trial wallet has its own university portal, so you still sign in there.',
   firstTimeSteps: [
     'Open the Identra app on your phone and tap Scan.',
     'Point the camera at the QR code above.',

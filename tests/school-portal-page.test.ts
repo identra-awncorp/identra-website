@@ -12,7 +12,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
-import { SignInView } from '../src/components/SchoolPortalPage';
+import { NoAppNote, SignInView } from '../src/components/SchoolPortalPage';
 import { SIGNED_OUT, type AuthState } from '../src/identra/schoolPortalState';
 import {
   SCHOOL_PORTAL_PAGE_TRANSLATIONS,
@@ -65,3 +65,23 @@ test('the website carries no registrar password and lists only student accounts'
     assert.ok(!text.includes(DEV_REGISTRAR_PASSWORD), `${file} must not contain the registrar's password`);
   }
 });
+
+// LG-27: while a code is live, the trial wallet link must not leave this page (leaving cancels the code).
+for (const locale of ['vi', 'en'] as const) {
+  test(`no-app note (${locale}): a live code keeps the page, the trial wallet opens in a new tab`, () => {
+    const copy = SCHOOL_PORTAL_PAGE_TRANSLATIONS[locale];
+    const note = (keepCode: boolean) => renderToStaticMarkup(createElement(
+      MemoryRouter,
+      null,
+      createElement(NoAppNote, { copy, trialWalletPath: `/${locale}/demo/diploma`, keepCode }),
+    ));
+    const live = note(true);
+    const link = /<a [^>]*data-testid="portal-trial-wallet"[^>]*>/.exec(live)?.[0] ?? '';
+    assert.match(link, /target="_blank"/);
+    assert.match(link, /rel="noopener"/);
+    assert.match(link, new RegExp(`href="/${locale}/demo/diploma"`));
+    assert.ok(live.includes(copy.noAppNewTab));
+    const idle = note(false);
+    assert.ok(!/target="_blank"/.test(idle) && !idle.includes(copy.noAppNewTab), 'no live code: the ordinary in-page link');
+  });
+}

@@ -62,6 +62,8 @@ export interface ApplyJobVerifierDialogCopy {
   certnetNote: string;
   /** Under a CertNet issuer's identifier: the CertNet note, then why there is no name. */
   issuerIdNote: string;
+  /** Under a CertNet issuer's name and identifier: the CertNet note, then who wrote the name. */
+  issuerNamedNote: string;
   /** Only in a build made with the test-only CertNet switch (config.ts): shown with every CertNet result. */
   testBuildMarker: string;
   verifiedBy: string;
@@ -134,6 +136,7 @@ const vi: ApplyJobVerifierDialogCopy = {
   issuedBy: 'Nơi cấp',
   certnetNote: 'Nơi cấp này được tra cứu qua CertNet, một sổ đăng ký nơi cấp giấy tờ đang thử nghiệm, thay cho danh sách của Identra.',
   issuerIdNote: 'Nơi cấp này được tra cứu qua CertNet, một sổ đăng ký nơi cấp giấy tờ đang thử nghiệm, thay cho danh sách của Identra. CertNet chưa ghi tên nơi cấp nên chỉ hiện được mã định danh của họ.',
+  issuerNamedNote: 'Nơi cấp này được tra cứu qua CertNet, một sổ đăng ký nơi cấp giấy tờ đang thử nghiệm, thay cho danh sách của Identra. Tên nơi cấp do bên công nhận ghi trên CertNet.',
   testBuildMarker: 'Bản dựng kiểm thử: CertNet trên trang này là bản giả lập để chạy thử, nên mọi kết quả qua CertNet ở đây không có giá trị thật.',
   verifiedBy: 'Bên kiểm tra',
   checkedAt: 'Kiểm tra lúc {time}',
@@ -281,6 +284,7 @@ const en: ApplyJobVerifierDialogCopy = {
   issuedBy: 'Issued by',
   certnetNote: 'This issuer is looked up through CertNet, a register of document issuers being trialled, instead of Identra\'s list.',
   issuerIdNote: 'This issuer is looked up through CertNet, a register of document issuers being trialled, instead of Identra\'s list. CertNet records no name for the issuer yet, so only its identifier is shown.',
+  issuerNamedNote: 'This issuer is looked up through CertNet, a register of document issuers being trialled, instead of Identra\'s list. The name was recorded on CertNet by the body that recognises the issuer.',
   testBuildMarker: 'Test build: CertNet on this page is a stand-in for testing, so no CertNet result here counts for anything.',
   verifiedBy: 'Checked by',
   checkedAt: 'Checked at {time}',
@@ -428,6 +432,7 @@ const es: ApplyJobVerifierDialogCopy = {
   issuedBy: 'Emitido por',
   certnetNote: 'Este emisor se consulta a través de CertNet, un registro de emisores de documentos en fase de prueba, en lugar de la lista de Identra.',
   issuerIdNote: 'Este emisor se consulta a través de CertNet, un registro de emisores de documentos en fase de prueba, en lugar de la lista de Identra. CertNet aún no registra el nombre del emisor, así que solo se muestra su identificador.',
+  issuerNamedNote: 'Este emisor se consulta a través de CertNet, un registro de emisores de documentos en fase de prueba, en lugar de la lista de Identra. El nombre lo registró en CertNet el organismo que reconoce al emisor.',
   testBuildMarker: 'Versión de prueba: CertNet en esta página es un sustituto para pruebas, así que ningún resultado de CertNet aquí tiene validez real.',
   verifiedBy: 'Comprobado por',
   checkedAt: 'Comprobado a las {time}',
@@ -575,6 +580,7 @@ const ja: ApplyJobVerifierDialogCopy = {
   issuedBy: '発行元',
   certnetNote: 'この発行元は、Identra の一覧ではなく、試験運用中の発行元登録簿 CertNet で照会しています。',
   issuerIdNote: 'この発行元は、Identra の一覧ではなく、試験運用中の発行元登録簿 CertNet で照会しています。CertNet にはまだ発行元の名前が登録されていないため、識別子のみを表示しています。',
+  issuerNamedNote: 'この発行元は、Identra の一覧ではなく、試験運用中の発行元登録簿 CertNet で照会しています。名前は、発行元を認定する機関が CertNet に記録したものです。',
   testBuildMarker: 'テスト用ビルド: このページの CertNet はテスト用の代替のため、ここでの CertNet の結果に実際の効力はありません。',
   verifiedBy: '確認者',
   checkedAt: '確認時刻 {time}',
@@ -722,6 +728,7 @@ const de: ApplyJobVerifierDialogCopy = {
   issuedBy: 'Ausgestellt von',
   certnetNote: 'Dieser Aussteller wird über CertNet nachgeschlagen, ein Register von Dokumentausstellern in der Erprobung, statt über die Liste von Identra.',
   issuerIdNote: 'Dieser Aussteller wird über CertNet nachgeschlagen, ein Register von Dokumentausstellern in der Erprobung, statt über die Liste von Identra. CertNet führt noch keinen Namen für den Aussteller, daher wird nur seine Kennung angezeigt.',
+  issuerNamedNote: 'Dieser Aussteller wird über CertNet nachgeschlagen, ein Register von Dokumentausstellern in der Erprobung, statt über die Liste von Identra. Der Name wurde von der Stelle, die den Aussteller anerkennt, bei CertNet eingetragen.',
   testBuildMarker: 'Testversion: CertNet ist auf dieser Seite nur ein Ersatz zum Testen, daher hat hier kein CertNet-Ergebnis echte Gültigkeit.',
   verifiedBy: 'Geprüft von',
   checkedAt: 'Geprüft um {time}',

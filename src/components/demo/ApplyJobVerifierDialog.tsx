@@ -14,6 +14,7 @@ import { useNow } from '../../hooks/useNow';
 import { IDENTRA_API_ORIGIN, IDENTRA_API_URL, SAMPLE_VERIFIER, SAMPLE_VERIFIER_ORGANISATION, SAMPLE_VERIFIER_SCENARIO } from '../../identra/config';
 import {
   certNetIssuerId,
+  certNetIssuerName,
   firstFailure,
   formatCountdown,
   groupCheckRows,
@@ -39,7 +40,7 @@ import { fillNodes } from '../../utils/fillTemplate';
 import { getLocalizedRecord } from '../../utils/i18nRuntime';
 import CertNetTestBuildMarker, { CERTNET_TEST_BUILD } from '../CertNetTestBuildMarker';
 import IdentraErrorBoundary from '../IdentraErrorBoundary';
-import IdentraIssuerId, { IssuerIdText } from '../IdentraIssuerId';
+import IdentraIssuerId, { IssuerIdText, IssuerNameText } from '../IdentraIssuerId';
 import IdentraOrganisationName from '../IdentraOrganisationName';
 import IdentraQrCode from '../IdentraQrCode';
 import IdentraWalletLink from '../IdentraWalletLink';
@@ -135,6 +136,8 @@ export function ApplyJobVerifierResult({
   // The CertNet path (ADR-0020) has no issuer name: a success shows the identifier, never a self-declared name.
   const certnet = isCertNetResult(result);
   const issuerDid = result.ok && certnet ? certNetIssuerId(result.issuerDid) : null;
+  // The recognising body's name from CertNet, only for a passed result and only with the identifier; null: the identifier alone.
+  const issuerName = issuerDid ? certNetIssuerName(result.issuerDisplayName) : null;
   const signerLine = result.issuer
     ? fillNodes(copy.groups.signerNamed, { issuer: <IdentraOrganisationName maToChuc={result.issuer.maToChuc} serverName={result.issuer.ten} language={language} /> })
     : issuerDid
@@ -192,8 +195,9 @@ export function ApplyJobVerifierResult({
           <div className="min-w-0" data-testid="verifier-issuer-certnet">
             <dt className="type-body-sm text-slate-600">{copy.issuedBy}</dt>
             <dd className="type-body font-medium text-slate-900">
-              <IdentraIssuerId id={issuerDid} />
-              <p className="type-body-sm mt-1 font-normal text-slate-600" data-testid="verifier-certnet-note">{copy.issuerIdNote}</p>
+              {issuerName && <span className="block font-semibold"><IssuerNameText name={issuerName} /></span>}
+              <IdentraIssuerId id={issuerDid} className={issuerName ? 'type-body-sm mt-0.5 block font-normal text-slate-700' : 'block'} />
+              <p className="type-body-sm mt-1 font-normal text-slate-600" data-testid="verifier-certnet-note">{issuerName ? copy.issuerNamedNote : copy.issuerIdNote}</p>
             </dd>
           </div>
         )}

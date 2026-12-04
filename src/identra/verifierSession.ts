@@ -13,6 +13,7 @@ import {
   type VerifierClient,
   type VerifierClientError,
 } from '@identra/sdk-client';
+import { sanitizeIssuerDisplayName } from '@identra/sdk-core/text';
 import { MAX_FIELD_LENGTH } from './schoolPortalClient';
 
 // The verifier step of the apply-job demo as a small state machine (vc-api.md section 6).
@@ -348,6 +349,16 @@ const CERTNET_ID = /^did:certnet:(local|testnet|mainnet):[A-Za-z0-9_-]+$/;
 /** The identifier when it has the CertNet form (the SDK checked it), else null: nothing else is shown as one. */
 export const certNetIssuerId = (value: unknown): string | null => (typeof value === 'string' && CERTNET_ID.test(value) ? value : null);
 // Shown complete wherever it appears (IdentraIssuerId): never shortened, since a registrant picks its own id.
+
+/**
+ * The name the recognising body wrote for a CertNet issuer (ADR-0020 decision 13), as text to show: only a string the
+ * SDK's own rule for such names lets through unchanged (the SDK already applied it; this keeps the page safe on its
+ * own), else null and the identifier stands alone. Never a name from the issuer's metadata or from the credential.
+ */
+export const certNetIssuerName = (value: unknown): string | null => {
+  const name = sanitizeIssuerDisplayName(value);
+  return name !== null && name === value ? name : null;
+};
 
 /** Whole seconds left until an ISO instant, never negative. */
 export const secondsUntil = (isoInstant: string, now: number): number => {

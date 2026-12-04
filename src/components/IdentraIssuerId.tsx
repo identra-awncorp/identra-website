@@ -23,6 +23,15 @@ export function IssuerIdText({ value, className = '', testId }: { value: string;
   );
 }
 
+/**
+ * The name the recognising body wrote for a CertNet issuer, as text (never markup): up to 120 characters from outside, so
+ * it wraps at any point rather than pushing the identifier or a button out of view, and keeps its own text direction.
+ * Always shown with the complete identifier (names on CertNet are not unique).
+ */
+export function IssuerNameText({ name, className = '', testId = 'issuer-display-name' }: { name: string; className?: string; testId?: string }) {
+  return <bdi className={className ? `[overflow-wrap:anywhere] ${className}` : '[overflow-wrap:anywhere]'} translate="no" data-testid={testId}>{name}</bdi>;
+}
+
 export default function IdentraIssuerId({ id, className = 'block' }: { id: string; className?: string }) {
   return <span className={className} data-testid="issuer-did" data-did={id}><IssuerIdText value={id} testId="issuer-did-full" /></span>;
 }

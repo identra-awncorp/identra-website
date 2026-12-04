@@ -574,6 +574,7 @@ function StudentView({
                     {copy.issuedTitle}
                   </p>
                   <p className="type-body text-slate-700">{copy.issuedBody}</p>
+                  <p className="type-body text-slate-700" data-testid="portal-offer-issued-not-mine">{copy.issuedNotMine}</p>
                   <div className="flex flex-wrap gap-3">
                     <Link to={employerDemoPath} className={primaryButton}>{copy.tryEmployerDemo}</Link>
                     <button type="button" onClick={() => void createOffer()} className={secondaryButton} data-testid="portal-receive">{copy.reissue}</button>

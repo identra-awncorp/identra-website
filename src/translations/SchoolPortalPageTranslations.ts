@@ -65,6 +65,8 @@ export interface SchoolPortalPageCopy {
   reconnecting: string;
   issuedTitle: string;
   issuedBody: string;
+  /** The demo limit (the PIN is shown next to the QR) and what to do when it was not the student who collected. */
+  issuedNotMine: string;
   expiredTitle: string;
   expiredBody: string;
   newOffer: string;
@@ -156,7 +158,7 @@ const vi: SchoolPortalPageCopy = {
   signedOutNotice: 'Bạn đã đăng xuất.',
   sampleAccountsTitle: 'Tài khoản mẫu',
   sampleAccountsIntro: 'Hồ sơ hư cấu, công khai để ai cũng dùng thử được.',
-  sharedAccountsNote: 'Nhiều khách dùng chung các tài khoản này, nhưng mỗi lần đăng nhập chỉ thấy những gì chính lần đó tạo ra.',
+  sharedAccountsNote: 'Nhiều khách dùng chung các tài khoản này, nhưng mỗi lần đăng nhập chỉ thấy những gì chính lần đó tạo ra, nên đăng nhập lại là không còn thấy bằng cũ để thu hồi (hãy nhờ phòng đào tạo).',
   samplePasswordLabel: 'Mật khẩu chung:',
   roleStudent: 'Sinh viên',
   presenterNote: 'Tài khoản phòng đào tạo dành cho người trình diễn.',
@@ -195,6 +197,7 @@ const vi: SchoolPortalPageCopy = {
   reconnecting: 'Mất kết nối tới máy chủ, đang thử lại…',
   issuedTitle: 'Đã gửi bằng tới ví',
   issuedBody: 'Trường đã gửi bằng tốt nghiệp tới ví của bạn. Trường không biết ví có lưu được hay không, nên hãy xem trong ví. Khi ví đã lưu, bạn có thể dùng bằng để ứng tuyển.',
+  issuedNotMine: 'Trong bản demo này, mã PIN hiện ngay cạnh mã QR, nên ai nhìn thấy cả hai đều nhận được bằng. Không phải bạn nhận? Hãy thu hồi bản này ở danh sách bên dưới.',
   expiredTitle: 'Mã nhận bằng đã hết hạn',
   expiredBody: 'Mỗi mã chỉ dùng được trong 10 phút. Tạo mã mới để thử lại.',
   newOffer: 'Tạo mã mới',
@@ -217,7 +220,7 @@ const vi: SchoolPortalPageCopy = {
   linkCopied: 'Đã sao chép liên kết',
   qrUnavailable: 'Không hiển thị được mã QR. Hãy dùng liên kết bên dưới.',
   reissue: 'Nhận lại bằng vào ví',
-  reissueHint: 'Dùng khi bạn đổi hoặc mất điện thoại. Mỗi lần nhận là một bản bằng mới; bản cũ vẫn còn hiệu lực cho đến khi bạn thu hồi nó trong danh sách bên dưới.',
+  reissueHint: 'Dùng khi bạn đổi hoặc mất điện thoại. Mỗi lần nhận là một bản bằng mới, ví không tự thay bản cũ. Bản cũ vẫn còn hiệu lực cho đến khi bạn thu hồi nó trong danh sách bên dưới (chỉ trong lần đăng nhập này; sau đó hãy nhờ phòng đào tạo).',
   firstTimeTitle: 'Lần đầu dùng ví Identra?',
   noAppTitle: 'Chưa có ứng dụng?',
   noAppBody: 'Ứng dụng Identra đang được thử nghiệm nội bộ, chưa có trên App Store hay Google Play. Bạn vẫn thử được trọn quy trình với ví thử trên web, có hướng dẫn từng bước.',
@@ -229,7 +232,7 @@ const vi: SchoolPortalPageCopy = {
     'Xem lại thông tin và bấm Nhận. Trang này sẽ báo khi bằng đã vào ví.',
   ],
   myDiplomasTitle: 'Bằng đã cấp cho bạn',
-  myDiplomasNote: 'Chỉ hiện những bằng bạn nhận trong lần đăng nhập này.',
+  myDiplomasNote: 'Chỉ hiện những bằng bạn nhận trong lần đăng nhập này. Sau khi đăng nhập lại, bằng cũ không còn hiện ở đây; muốn thu hồi, hãy nhờ phòng đào tạo.',
   myDiplomasEmpty: 'Bạn chưa nhận bằng nào trong lần đăng nhập này.',
   issuedOn: 'Cấp ngày {date}',
   issuedAtTime: 'Cấp lúc {time} ngày {date}',
@@ -238,7 +241,7 @@ const vi: SchoolPortalPageCopy = {
   revokePoints: [
     'Dùng khi điện thoại đang giữ bằng này bị mất hoặc rơi vào tay người khác.',
     'Thu hồi là vĩnh viễn: bằng này không bao giờ dùng được nữa, kể cả khi bạn tìm lại điện thoại.',
-    'Sau đó bạn vẫn nhận được một bằng mới vào ví.',
+    'Chỉ bản này bị thu hồi. Trong bản demo này, sau đó bạn vẫn nhận được một bằng mới vào ví.',
   ],
   revokeConfirm: 'Thu hồi vĩnh viễn',
   revokeProblems: {
@@ -287,7 +290,7 @@ const vi: SchoolPortalPageCopy = {
   confirmBody: {
     suspend: 'Trong thời gian tạm dừng, nơi kiểm tra sẽ thấy bằng này đang bị tạm dừng. Bạn có thể khôi phục sau.',
     restore: 'Bằng sẽ có hiệu lực trở lại.',
-    revoke: 'Thu hồi là vĩnh viễn và không thể hoàn tác: bằng này sẽ không bao giờ có hiệu lực trở lại.',
+    revoke: 'Thu hồi là vĩnh viễn và không thể hoàn tác: bằng này sẽ không bao giờ có hiệu lực trở lại. Chỉ bản này bị thu hồi; trong bản demo này, sinh viên vẫn nhận được một bản mới.',
   },
   confirmAction: { suspend: 'Tạm dừng bằng', restore: 'Khôi phục bằng', revoke: 'Thu hồi vĩnh viễn' },
   cancel: 'Hủy',
@@ -336,7 +339,7 @@ const en: SchoolPortalPageCopy = {
   signedOutNotice: 'You have signed out.',
   sampleAccountsTitle: 'Sample accounts',
   sampleAccountsIntro: 'Fictional records, public so that anyone can try them.',
-  sharedAccountsNote: 'Many visitors share these accounts, but each sign-in only sees what it created itself.',
+  sharedAccountsNote: 'Many visitors share these accounts, but each sign-in only sees what it created itself, so after signing in again you no longer see your old diplomas to revoke them (ask the registrar\'s office).',
   samplePasswordLabel: 'Shared password:',
   roleStudent: 'Student',
   presenterNote: 'The registrar\'s account is for presenters.',
@@ -375,6 +378,7 @@ const en: SchoolPortalPageCopy = {
   reconnecting: 'Lost the connection to the server, retrying…',
   issuedTitle: 'Sent to your wallet',
   issuedBody: 'The university sent the diploma to your wallet. The university cannot tell whether the wallet saved it, so look in your wallet. Once it is saved there, you can use it to apply for a job.',
+  issuedNotMine: 'In this demo the PIN is shown next to the QR code, so anyone who sees both can collect the diploma. Was it not you who collected it? Revoke this copy in the list below.',
   expiredTitle: 'This code has expired',
   expiredBody: 'Each code works for 10 minutes. Create a new one to try again.',
   newOffer: 'New code',
@@ -397,7 +401,7 @@ const en: SchoolPortalPageCopy = {
   linkCopied: 'Link copied',
   qrUnavailable: 'The QR code cannot be shown. Use the link below instead.',
   reissue: 'Receive the diploma again',
-  reissueHint: 'For a new or lost phone. Each time is a new copy of the diploma; the old one stays valid until you revoke it in the list below.',
+  reissueHint: 'For a new or lost phone. Each time is a new copy of the diploma, and the wallet does not replace the old one. The old copy stays valid until you revoke it in the list below (only during this sign-in; after that, ask the registrar\'s office).',
   firstTimeTitle: 'New to the Identra wallet?',
   noAppTitle: 'No app yet?',
   noAppBody: 'The Identra app is in internal testing and not yet on the App Store or Google Play. You can still try the whole flow with the web trial wallet, guided step by step.',
@@ -409,7 +413,7 @@ const en: SchoolPortalPageCopy = {
     'Review the details and tap Accept. This page updates when the diploma is in the wallet.',
   ],
   myDiplomasTitle: 'Diplomas issued to you',
-  myDiplomasNote: 'Only the diplomas you received during this sign-in are shown.',
+  myDiplomasNote: 'Only the diplomas you received during this sign-in are shown. After you sign in again, older diplomas no longer appear here; to revoke one, ask the registrar\'s office.',
   myDiplomasEmpty: 'You have not received a diploma during this sign-in yet.',
   issuedOn: 'Issued {date}',
   issuedAtTime: 'Issued at {time} on {date}',
@@ -418,7 +422,7 @@ const en: SchoolPortalPageCopy = {
   revokePoints: [
     'For when the phone holding this diploma is lost or in someone else\'s hands.',
     'Revoking is permanent: this diploma can never be used again, even if you find the phone.',
-    'You can still receive a new diploma in your wallet afterwards.',
+    'Only this copy is revoked. In this demo you can still receive a new diploma in your wallet afterwards.',
   ],
   revokeConfirm: 'Revoke permanently',
   revokeProblems: {
@@ -467,7 +471,7 @@ const en: SchoolPortalPageCopy = {
   confirmBody: {
     suspend: 'While suspended, verifiers see that this diploma is suspended. You can restore it later.',
     restore: 'The diploma becomes valid again.',
-    revoke: 'Revoking is permanent and cannot be undone: this diploma will never be valid again.',
+    revoke: 'Revoking is permanent and cannot be undone: this diploma will never be valid again. Only this copy is revoked; in this demo the student can still collect a new one.',
   },
   confirmAction: { suspend: 'Suspend diploma', restore: 'Restore diploma', revoke: 'Revoke permanently' },
   cancel: 'Cancel',

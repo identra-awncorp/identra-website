@@ -347,3 +347,20 @@ test('the new portal texts are filled in both languages, Vietnamese with its dia
   for (const text of vi.slice(2)) assert.match(text, /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i);
   vi.forEach((text, index) => assert.notEqual(text, en[index], 'translated, not copied'));
 });
+
+// LG-03, LG-05, LG-19, LG-20: the demo says what it does not do (no data-model or API change behind these).
+for (const locale of ['vi', 'en'] as const) {
+  test(`${locale}: the page states the demo limits of PIN next to QR, revoking within one sign-in, and one revoke ending one copy`, () => {
+    const copy = SCHOOL_PORTAL_PAGE_TRANSLATIONS[locale];
+    const vi = locale === 'vi';
+    assert.match(copy.issuedNotMine, vi ? /PIN hiện ngay cạnh mã QR/ : /PIN is shown next to the QR/);
+    assert.match(copy.issuedNotMine, vi ? /Không phải bạn nhận\? Hãy thu hồi bản này ở danh sách bên dưới\./ : /not you who collected it\? Revoke this copy in the list below/);
+    for (const text of [copy.reissueHint, copy.myDiplomasNote, copy.sharedAccountsNote]) {
+      assert.match(text, vi ? /phòng đào tạo/ : /registrar/, 'after signing in again, ask the registrar');
+    }
+    assert.match(copy.reissueHint, vi ? /chỉ trong lần đăng nhập này/ : /only during this sign-in/);
+    assert.match(copy.reissueHint, vi ? /không tự thay bản cũ/ : /does not replace the old one/, 'every collection is a new copy');
+    assert.match(copy.revokePoints[2] ?? '', vi ? /Chỉ bản này bị thu hồi/ : /Only this copy is revoked/);
+    assert.match(copy.confirmBody.revoke, vi ? /sinh viên vẫn nhận được một bản mới/ : /student can still collect a new one/);
+  });
+}

@@ -378,3 +378,11 @@ for (const locale of ['vi', 'en'] as const) {
     assert.match(copy.lockedBody, locale === 'vi' ? /ai đó đang dùng ảnh mã của bạn\. Hãy tạo mã mới\./ : /picture of your code\. Create a new code\./);
   });
 }
+
+for (const locale of ['vi', 'en'] as const) {
+  test(`${locale}: the 429 text names this sign-in, with the network only as a second possibility (LG-26)`, () => {
+    const text = SCHOOL_PORTAL_PAGE_TRANSLATIONS[locale].offerProblems.too_many_offers;
+    assert.match(text, locale === 'vi' ? /^Lần đăng nhập này đang giữ nhiều mã nhận bằng chưa dùng \(hoặc mạng bạn đang dùng đã giữ quá nhiều\)\. Hãy hủy mã cũ hoặc chờ vài phút\.$/ : /^This sign-in is holding many unused diploma codes \(or the network you are on is holding too many\)\. Cancel an old code or wait a few minutes\.$/);
+    assert.doesNotMatch(text, /\b5\b|100/, 'no fixed network limit is promised');
+  });
+}

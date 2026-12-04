@@ -104,8 +104,8 @@ export const schoolCopyFor = (copy: SchoolPortalPageCopy, issuer: string): Schoo
 export type LoadProblem = 'network' | 'rate_limited' | 'unavailable' | 'forbidden' | 'rejected' | 'unusable';
 
 /**
- * Why a new code could not be made. `too_many_offers`: this network already holds 5 unused codes or made
- * 100 in 30 minutes (429); `busy`: all visitors together reached the server's cap (503). Both carry a wait.
+ * Why a new code could not be made. `too_many_offers`: this login session already holds 5 unused codes
+ * (or the address holds too many) (429); `busy`: all visitors together reached the server's cap (503). Both carry a wait.
  */
 export type OfferProblem = 'too_many_offers' | 'busy' | 'network' | 'forbidden' | 'rejected' | 'unusable' | 'unavailable';
 

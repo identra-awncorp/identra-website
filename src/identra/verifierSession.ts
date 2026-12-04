@@ -4,11 +4,15 @@
  */
 
 import {
+  isTerminalStatus,
+  isValidVerifierQr,
   serverClockOffset,
   type CheckId,
   type ClaimValue,
+  type CreatedSession,
   type ErrorCode,
   type SessionResult,
+  type SessionStatus,
   type VerificationSession,
   type VerifierClient,
   type VerifierClientError,
@@ -140,6 +144,9 @@ export const problemFor = (error: unknown): VerifierProblem => {
 /**
  * Creates a session and follows it to its end. Every dispatch is dropped once `signal` is aborted,
  * so a closed dialog or an unmounted page never receives a late state update.
+ *
+ * `resume`: follow a session the page made earlier (LG-15) instead of creating one. When it cannot be picked up
+ * (gone, expired, or still waiting without its QR) the state goes back to idle and `onResumeFailed` is called.
  */
 export const runVerifierSession = async (
   client: VerifierClient,
@@ -149,9 +156,11 @@ export const runVerifierSession = async (
     dispatch: (event: VerifierStepEvent) => void;
     intervalMs?: number;
     now?: () => number;
+    resume?: { id: string; qr: string | null };
+    onResumeFailed?: () => void;
   },
 ): Promise<void> => {
-  const { signal } = options;
+  const { signal, resume } = options;
   const now = options.now ?? Date.now;
   const dispatch = (event: VerifierStepEvent) => {
     if (!signal.aborted) options.dispatch(event);
@@ -159,14 +168,30 @@ export const runVerifierSession = async (
 
   dispatch({ type: 'start' });
   try {
-    const created = await client.createSession(input, { signal });
-    dispatch({
-      type: 'created',
-      sessionId: created.id,
-      qr: created.qr,
-      expiresAt: created.expiresAt,
-      clockOffsetMs: serverClockOffset(created.serverTime, now()),
-    });
+    let created: CreatedSession;
+    if (resume) {
+      const found = await client.getSession(resume.id, { signal }).catch((error: unknown) => {
+        if (signal.aborted) throw error;
+        return null;
+      });
+      if (!found || found.status === 'expired' || (!resume.qr && !isTerminalStatus(found.status))) {
+        dispatch({ type: 'reset' });
+        if (!signal.aborted) options.onResumeFailed?.();
+        return;
+      }
+      created = { id: found.id, qr: resume.qr ?? '', expiresAt: found.expiresAt, serverTime: found.serverTime };
+      dispatch({ type: 'created', sessionId: created.id, qr: created.qr, expiresAt: created.expiresAt, clockOffsetMs: serverClockOffset(created.serverTime, now()) });
+      dispatch({ type: 'update', session: found, clockOffsetMs: serverClockOffset(found.serverTime, now()) });
+    } else {
+      created = await client.createSession(input, { signal });
+      dispatch({
+        type: 'created',
+        sessionId: created.id,
+        qr: created.qr,
+        expiresAt: created.expiresAt,
+        clockOffsetMs: serverClockOffset(created.serverTime, now()),
+      });
+    }
     const final = await client.watchSession(created.id, {
       signal,
       intervalMs: options.intervalMs ?? 1000,
@@ -191,6 +216,162 @@ export const runVerifierSession = async (
       ...(retryAfterSeconds !== undefined && { retryAt: now() + retryAfterSeconds * 1000 }),
     });
   }
+};
+
+// ---- The session a reloaded or reopened dialog picks up again (LG-15) --------------------------------------
+
+export const APPLY_SESSION_KEY = 'identra-apply-session';
+/** The server keeps a session and its result 30 minutes from creation; a code lives 5, so that is 25 after `expiresAt`. */
+const APPLY_SESSION_KEPT_AFTER_EXPIRY_MS = 25 * 60_000;
+const SESSION_ID = /^[A-Za-z0-9_-]{16,256}$/;
+
+/** What the tab remembers: the id and times of a session, and its QR while it may still be waiting. Never a claim. */
+export interface StoredApplySession { id: string; expiresAt: string; qr: string | null }
+export type SessionStorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+/** The tab's sessionStorage, or null when the browser refuses it (private mode, blocked storage). */
+export const tabStorage = (): SessionStorageLike | null => {
+  try {
+    return typeof sessionStorage === 'undefined' ? null : sessionStorage;
+  } catch {
+    return null;
+  }
+};
+
+export const writeApplySession = (storage: SessionStorageLike | null, value: StoredApplySession): void => {
+  try {
+    storage?.setItem(APPLY_SESSION_KEY, JSON.stringify({ id: value.id, expiresAt: value.expiresAt, ...(value.qr ? { qr: value.qr } : {}) }));
+  } catch {
+    // No storage: the dialog simply cannot be picked up again.
+  }
+};
+
+/** Forgets the stored session; with `onlyId`, only when it is that session. */
+export const clearApplySession = (storage: SessionStorageLike | null, onlyId?: string): void => {
+  try {
+    if (!storage) return;
+    if (onlyId !== undefined && readApplySession(storage, Number.NEGATIVE_INFINITY)?.id !== onlyId) return;
+    storage.removeItem(APPLY_SESSION_KEY);
+  } catch {
+    // Nothing to clear.
+  }
+};
+
+/** The stored session when it is well formed and not older than the server keeps it (30 minutes from creation), else null. */
+export const readApplySession = (storage: SessionStorageLike | null, now: number, apiOrigin?: string): StoredApplySession | null => {
+  try {
+    const raw = storage?.getItem(APPLY_SESSION_KEY);
+    if (!raw) return null;
+    const value: unknown = JSON.parse(raw);
+    if (typeof value !== 'object' || value === null) return null;
+    const { id, expiresAt, qr } = value as Record<string, unknown>;
+    if (typeof id !== 'string' || !SESSION_ID.test(id) || typeof expiresAt !== 'string') return null;
+    const expiry = Date.parse(expiresAt);
+    if (Number.isNaN(expiry) || now - expiry >= APPLY_SESSION_KEPT_AFTER_EXPIRY_MS) return null;
+    return { id, expiresAt, qr: typeof qr === 'string' && isValidVerifierQr(qr, apiOrigin) ? qr : null };
+  } catch {
+    return null;
+  }
+};
+
+/** A code the dialog still follows. `status` is what the server last said ('unknown' until a resumed session was read). */
+interface FollowedRun {
+  controller: AbortController;
+  id: string | null;
+  status: SessionStatus | 'unknown';
+}
+
+export interface SessionFollower {
+  /** A new code («Tạo mã mới»): forgets the stored session; a code nobody scanned is cancelled, one a phone scanned stays followed. */
+  start(): void;
+  /** Picks up the session the tab remembers, when the server still keeps it (LG-15). */
+  resume(): void;
+  /** The dialog closes or the page is left: stops polling; a code nobody scanned is cancelled, a scanned one is kept (LG-26). */
+  close(): void;
+}
+
+/**
+ * The codes of one dialog. The last one is on screen; a code that a phone has already scanned (`request_retrieved`) stays
+ * followed when a new one is made, so at most two are live, and the first final answer of either wins and stops the other
+ * (LG-04). A code nobody scanned is cancelled on the server when replaced or when the dialog closes, best effort (LG-26).
+ * The tab remembers the session on screen (id, times, QR; never a claim) so a reopened or reloaded dialog finds it (LG-15).
+ */
+export const createSessionFollower = (
+  client: VerifierClient,
+  input: { verifier: string; scenario: string },
+  options: {
+    dispatch: (event: VerifierStepEvent) => void;
+    storage: SessionStorageLike | null;
+    apiOrigin?: string;
+    intervalMs?: number;
+    now?: () => number;
+  },
+): SessionFollower => {
+  const { dispatch, storage } = options;
+  const now = options.now ?? Date.now;
+  let runs: FollowedRun[] = [];
+
+  const end = (run: FollowedRun) => {
+    run.controller.abort();
+    runs = runs.filter((other) => other !== run);
+    if (run.id && run.status === 'pending') {
+      void client.cancelSession(run.id).catch(() => undefined);
+      clearApplySession(storage, run.id);
+    }
+  };
+
+  const follow = (resume?: { id: string; qr: string | null }) => {
+    const run: FollowedRun = { controller: new AbortController(), id: resume?.id ?? null, status: resume ? 'unknown' : 'pending' };
+    for (const older of runs) {
+      if (resume || older.status !== 'request_retrieved' || older !== runs[runs.length - 1]) end(older);
+    }
+    runs = [...runs, run];
+    const forget = () => { runs = runs.filter((other) => other !== run); };
+    const onEvent = (event: VerifierStepEvent) => {
+      const onScreen = runs[runs.length - 1] === run;
+      if (event.type === 'created') {
+        run.id = event.sessionId;
+        if (!resume) writeApplySession(storage, { id: event.sessionId, expiresAt: event.expiresAt, qr: event.qr });
+      } else if (event.type === 'update') {
+        run.status = event.session.status;
+        if (isAnswered(event.session)) {
+          for (const other of runs) if (other !== run) end(other);
+          writeApplySession(storage, { id: event.session.id, expiresAt: event.session.expiresAt, qr: null });
+          dispatch({ type: 'answer', session: event.session });
+          return;
+        }
+        if (event.session.status === 'expired') {
+          forget();
+          clearApplySession(storage, event.session.id);
+        }
+      } else if (event.type === 'expired' || event.type === 'error' || event.type === 'reset') {
+        forget();
+        if (event.type === 'expired' && run.id) clearApplySession(storage, run.id);
+      }
+      if (onScreen) dispatch(event);
+    };
+    void runVerifierSession(client, input, {
+      signal: run.controller.signal,
+      dispatch: onEvent,
+      ...(options.intervalMs !== undefined && { intervalMs: options.intervalMs }),
+      now,
+      ...(resume && { resume, onResumeFailed: () => clearApplySession(storage, resume.id) }),
+    });
+  };
+
+  return {
+    start() {
+      clearApplySession(storage);
+      follow();
+    },
+    resume() {
+      const stored = readApplySession(storage, now(), options.apiOrigin);
+      if (stored) follow({ id: stored.id, qr: stored.qr });
+    },
+    close() {
+      for (const run of [...runs]) end(run);
+    },
+  };
 };
 
 // ---- What the result screen shows -------------------------------------------------------------

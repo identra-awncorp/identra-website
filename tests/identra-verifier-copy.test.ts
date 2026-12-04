@@ -11,6 +11,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { SessionResult } from '@identra/sdk-client';
 import { ErrorCodes } from '@identra/sdk-core';
 import { ApplyJobVerifierResult } from '../src/components/demo/ApplyJobVerifierDialog';
+import IdentraWalletLink from '../src/components/IdentraWalletLink';
 import {
   ALL_ERROR_CODES,
   KNOWN_CHECK_IDS,
@@ -125,4 +126,27 @@ test('LG-32: a suspension or an unrecognised issuer is not worded as the final w
   // A revoked diploma stays final.
   const revoked = text(render(failedWith('status', 'REVOKED')));
   assert.ok(revoked.includes('Bằng này không dùng được cho hồ sơ. Bạn vẫn có thể tự điền hồ sơ.'));
+});
+
+test('LG-14, LG-04, LG-22: the decline, new-code and phone sentences are the agreed ones in Vietnamese and exist in every language', () => {
+  const vi = APPLY_JOB_VERIFIER_DIALOG_TRANSLATIONS.vi;
+  assert.equal(vi.declinedTitle, 'Người ứng tuyển đã từ chối chia sẻ');
+  assert.equal(vi.declinedBody, 'Điện thoại đã quét mã này trả lời là không chia sẻ. Chưa có bằng nào được kiểm. Nếu người ứng tuyển chưa từ chối, hãy tạo mã mới.');
+  assert.equal(vi.newCodeNote, 'Nếu điện thoại đã quét mã cũ, kết quả vẫn sẽ hiện ở đây.');
+  assert.equal(vi.touchNoApp, 'Trên điện thoại này: bấm Mở trong ví Identra nếu đã cài ứng dụng, hoặc dùng ví thử trên web.');
+  for (const locale of LOCALES) {
+    const copy = APPLY_JOB_VERIFIER_DIALOG_TRANSLATIONS[locale];
+    // A decline says nothing about a diploma: never the words of an invalid diploma.
+    assert.ok(copy.declinedTitle.length > 5 && copy.declinedBody.length > 20 && copy.newCodeNote.length > 10 && copy.touchNoApp.length > 20, locale);
+    assert.notEqual(copy.declinedBody, copy.failedFinalHint, locale);
+  }
+});
+
+test('LG-33: the wallet link is not printed as text; the open and copy buttons stay, and a data attribute carries the link', () => {
+  const href = 'openid4vp://?client_id=x509_hash%3AAAAA&request_uri=https%3A%2F%2Fapi.example%2Foid4vp%2Frequest%2Fabc';
+  const html = renderToStaticMarkup(createElement(IdentraWalletLink, { href, openLabel: 'Mở trong ví Identra', linkLabel: 'Liên kết yêu cầu', copyLabel: 'Sao chép liên kết', copiedLabel: 'Đã sao chép liên kết', emphasizeOpen: true }));
+  const shown = text(html);
+  assert.ok(!shown.includes('openid4vp') && !shown.includes('client_id'), 'the raw link is not on screen');
+  assert.ok(shown.includes('Mở trong ví Identra') && shown.includes('Sao chép liên kết'));
+  assert.ok(html.includes('data-wallet-link="openid4vp://?client_id=x509_hash%3AAAAA'), 'a stable attribute carries it');
 });

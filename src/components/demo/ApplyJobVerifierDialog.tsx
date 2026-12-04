@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Check, ChevronDown, Clock, CloudOff, Loader2, Minus, QrCode, RefreshCw, ShieldCheck, Smartphone, X, XCircle } from 'lucide-react';
@@ -15,6 +15,8 @@ import { IDENTRA_API_ORIGIN, IDENTRA_API_URL, SAMPLE_VERIFIER, SAMPLE_VERIFIER_O
 import {
   certNetIssuerId,
   certNetIssuerName,
+  clearApplySession,
+  createSessionFollower,
   firstFailure,
   formatCountdown,
   groupCheckRows,
@@ -27,11 +29,13 @@ import {
   isUncheckedRow,
   runVerifierSession,
   secondsUntil,
+  tabStorage,
   toCheckRows,
   toSharedFields,
   truncateText,
   verifierStepReducer,
   type CheckRow,
+  type SessionFollower,
   type VerifierProblem,
 } from '../../identra/verifierSession';
 import {
@@ -310,22 +314,26 @@ export default function ApplyJobVerifierDialog({ onClose, onUseResult, onSettled
   const isTouch = useIsTouchDevice();
   useInertAppRoot(true);
 
-  // A session is created only on an explicit action, never on opening the dialog.
-  const start = useCallback(() => {
-    controllerRef.current?.abort();
-    const controller = new AbortController();
-    controllerRef.current = controller;
-    void runVerifierSession(
+  // The codes of this dialog (see createSessionFollower): created on «Tạo mã mới», picked up again on opening (LG-15),
+  // and on closing the dialog a code nobody scanned is cancelled (LG-26).
+  const followerRef = useRef<SessionFollower | null>(null);
+  if (followerRef.current === null) {
+    followerRef.current = createSessionFollower(
       verifierClient,
       { verifier: SAMPLE_VERIFIER, scenario: SAMPLE_VERIFIER_SCENARIO },
-      { signal: controller.signal, dispatch },
+      { dispatch, storage: tabStorage(), apiOrigin: IDENTRA_API_ORIGIN },
     );
-  }, []);
+  }
+  const follower = followerRef.current;
+  // A session is created only on an explicit action, never on opening the dialog.
+  const start = follower.start;
+  useEffect(() => {
+    follower.resume();
+    return () => follower.close();
+  }, [follower]);
 
-  // Closing the dialog or leaving the page stops all polling.
-  useEffect(() => () => controllerRef.current?.abort(), []);
-
-  const settledSessionId = state.phase === 'verified' || state.phase === 'failed' ? state.sessionId : null;
+  const locked = state.phase === 'failed' && isSessionLockedResult(toCheckRows(state.result));
+  const settledSessionId = (state.phase === 'verified' || state.phase === 'failed') && !locked ? state.sessionId : null;
   const settledOk = state.phase === 'verified';
   useEffect(() => {
     if (settledSessionId) onSettled?.(settledOk);
@@ -334,7 +342,7 @@ export default function ApplyJobVerifierDialog({ onClose, onUseResult, onSettled
   // Move focus to whatever the user now has to read: the outcome, or the problem.
   const phase = state.phase;
   useEffect(() => {
-    const target = phase === 'verified' || phase === 'failed'
+    const target = phase === 'verified' || phase === 'failed' || phase === 'declined'
       ? 'apply-job-verifier-outcome'
       : phase === 'expired' || phase === 'error'
         ? 'apply-job-verifier-problem'
@@ -379,9 +387,11 @@ export default function ApplyJobVerifierDialog({ onClose, onUseResult, onSettled
       ? state.reconnecting ? copy.reconnecting : state.status === 'request_retrieved' ? copy.statusRetrieved : copy.statusPending
       : state.phase === 'verified'
         ? copy.verifiedTitle
-        : state.phase === 'failed'
-          ? isSessionLockedResult(toCheckRows(state.result)) ? copy.lockedTitle : isUncheckedResult(toCheckRows(state.result)) ? copy.uncheckedTitle : copy.failedTitle
-          : state.phase === 'expired'
+        : state.phase === 'declined'
+          ? copy.declinedTitle
+          : state.phase === 'failed'
+            ? isSessionLockedResult(toCheckRows(state.result)) ? copy.lockedTitle : isUncheckedResult(toCheckRows(state.result)) ? copy.uncheckedTitle : copy.failedTitle
+            : state.phase === 'expired'
             ? copy.expiredTitle
             : state.phase === 'error'
               ? problemCopy[state.problem].title
@@ -395,7 +405,10 @@ export default function ApplyJobVerifierDialog({ onClose, onUseResult, onSettled
     </div>
   );
 
-  const walletLink = (href: string) => (
+  // Away from this page, the dialog and its code stay where they are while a code is showing (LG-28).
+  const away = state.phase === 'waiting' ? { target: '_blank', rel: 'noopener' } as const : {};
+
+  const walletLink = (href: string, afterOpen?: ReactNode) => (
     <IdentraWalletLink
       href={href}
       openLabel={copy.openInWallet}
@@ -403,6 +416,7 @@ export default function ApplyJobVerifierDialog({ onClose, onUseResult, onSettled
       copyLabel={copy.copyLink}
       copiedLabel={copy.linkCopied}
       emphasizeOpen={isTouch}
+      afterOpen={afterOpen}
     />
   );
 
@@ -488,9 +502,19 @@ export default function ApplyJobVerifierDialog({ onClose, onUseResult, onSettled
                       {copy.newCode}
                     </button>
                   </div>
+                  <p className="type-body-sm text-slate-600" data-testid="apply-job-new-code-note">{copy.newCodeNote}</p>
 
                   {!isTouch && <p className="type-body text-slate-700">{copy.scanInstruction}</p>}
-                  {walletLink(state.qr)}
+                  {walletLink(state.qr, isTouch && (
+                    // On the phone that shows this page the QR is no use and the app is not in a store: the web trial wallet
+                    // is a button right under "Open in the Identra wallet" (LG-22).
+                    <div className="space-y-2" data-testid="apply-job-no-app-touch">
+                      <p className="type-body text-slate-700">{copy.touchNoApp}</p>
+                      <Link to={trialWalletHref} {...away} className={`${secondaryButton} w-full`} data-testid="apply-job-trial-wallet">
+                        {copy.trialWalletLink}
+                      </Link>
+                    </div>
+                  ))}
                   {requested}
                 </div>
               </div>
@@ -523,13 +547,32 @@ export default function ApplyJobVerifierDialog({ onClose, onUseResult, onSettled
               </div>
             )}
 
+            {state.phase === 'declined' && (
+              <div className="space-y-5" data-testid="apply-job-declined">
+                <div className="flex items-start gap-3 rounded-2xl bg-slate-50 p-5">
+                  <Smartphone aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-slate-600" />
+                  <div className="min-w-0 space-y-1">
+                    <h3 id="apply-job-verifier-outcome" tabIndex={-1} className="type-card-title text-slate-900 focus:outline-none">{copy.declinedTitle}</h3>
+                    <p className="type-body text-slate-700">{copy.declinedBody}</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-3">
+                  <button type="button" onClick={start} className={primaryButton}>
+                    <RefreshCw aria-hidden="true" className="h-4 w-4" />
+                    {copy.newCode}
+                  </button>
+                  <button type="button" onClick={onFillManually} className={secondaryButton}>{copy.fillManually}</button>
+                </div>
+              </div>
+            )}
+
             {(state.phase === 'verified' || state.phase === 'failed') && (
               <div className="space-y-6">
                 <ApplyJobVerifierResult result={state.result} copy={copy} language={language} verifierName={state.verifierName} />
                 <div className="flex flex-wrap gap-3">
                   {state.phase === 'verified' ? (
                     <>
-                      <button type="button" onClick={() => onUseResult(state.result)} className={primaryButton}>{copy.useData}</button>
+                      <button type="button" onClick={() => { clearApplySession(tabStorage()); onUseResult(state.result); }} className={primaryButton}>{copy.useData}</button>
                       <button type="button" onClick={onFillManually} className={secondaryButton}>{copy.fillManually}</button>
                     </>
                   ) : isSessionLockedResult(toCheckRows(state.result)) ? (
@@ -563,15 +606,15 @@ export default function ApplyJobVerifierDialog({ onClose, onUseResult, onSettled
         {state.phase !== 'verified' && (
           <p className="type-body mt-6 text-slate-600">
             {copy.noDiplomaHint}{' '}
-            <Link to={portalHref} className={`font-semibold text-[#2539BE] underline-offset-2 hover:underline ${focusRing}`}>
+            <Link to={portalHref} {...away} className={`font-semibold text-[#2539BE] underline-offset-2 hover:underline ${focusRing}`}>
               {copy.portalLink}
             </Link>
           </p>
         )}
-        {state.phase !== 'verified' && (
+        {state.phase !== 'verified' && !(isTouch && state.phase === 'waiting') && (
           <p className="type-body mt-2 text-slate-600" data-testid="apply-job-no-app">
             {copy.noAppHint}{' '}
-            <Link to={trialWalletHref} onClick={onClose} className={`font-semibold text-[#2539BE] underline-offset-2 hover:underline ${focusRing}`} data-testid="apply-job-trial-wallet">
+            <Link to={trialWalletHref} {...away} onClick={state.phase === 'waiting' ? undefined : onClose} className={`font-semibold text-[#2539BE] underline-offset-2 hover:underline ${focusRing}`} data-testid="apply-job-trial-wallet">
               {copy.trialWalletLink}
             </Link>
           </p>

@@ -16,11 +16,13 @@ import {
   type VerifierClient,
 } from '@identra/sdk-client';
 import {
+  createSessionFollower,
   failureHintFor,
   INITIAL_VERIFIER_STEP_STATE,
   isFinalFailure,
   isSessionLockedResult,
   problemFor,
+  readApplySession,
   runVerifierSession,
   secondsUntil,
   toCheckRows,
@@ -350,4 +352,211 @@ test('LG-04: an answer of another followed session wins until a first final answ
   assert.equal(verifierStepReducer(waiting, { type: 'answer', session: { ...session('request_retrieved'), id: OLD } }), waiting);
   assert.equal(verifierStepReducer(waiting, { type: 'answer', session: { ...session('expired'), id: OLD } }), waiting);
   assert.equal(verifierStepReducer(INITIAL_VERIFIER_STEP_STATE, { type: 'answer', session: oldVerified }), INITIAL_VERIFIER_STEP_STATE);
+});
+
+// ---- LG-04, LG-15, LG-26: the codes of one dialog -----------------------------------------------------------------
+
+const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
+const memoryStorage = () => {
+  const items = new Map<string, string>();
+  return {
+    items,
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => { items.set(key, value); },
+    removeItem: (key: string) => { items.delete(key); },
+  };
+};
+const codeId = (n: number) => `code_${String(n).padStart(12, '0')}`;
+
+/** A server in memory: codes are created with ids code_1, code_2...; the test says what each one is told next. */
+const fakeServer = () => {
+  let count = 0;
+  const watchers = new Map<string, { onUpdate: (s: VerificationSession) => void; resolve: (s: VerificationSession) => void; reject: (e: unknown) => void }>();
+  const known = new Map<string, VerificationSession>();
+  const cancelled: string[] = [];
+  const answerOf = (id: string, status: VerificationSession['status'], result?: SessionResult): VerificationSession =>
+    ({ ...session(status, result), id });
+  const client: VerifierClient = {
+    createSession: async () => {
+      count += 1;
+      const id = codeId(count);
+      known.set(id, answerOf(id, 'pending'));
+      return { id, qr: QR, expiresAt: FUTURE, serverTime: NOW_ISO() };
+    },
+    getSession: async (id) => {
+      const found = known.get(id);
+      if (!found) throw new VerifierClientError('not_found', 'gone');
+      return found;
+    },
+    cancelSession: async (id) => { cancelled.push(id); known.set(id, answerOf(id, 'expired')); },
+    watchSession: (id, options = {}) => new Promise((resolve, reject) => {
+      watchers.set(id, { onUpdate: options.onUpdate ?? (() => undefined), resolve, reject });
+      options.signal?.addEventListener('abort', () => reject(options.signal?.reason ?? new Error('aborted')));
+      const first = known.get(id);
+      if (first) {
+        options.onUpdate?.(first);
+        if (first.status === 'verified' || first.status === 'failed' || first.status === 'declined' || first.status === 'expired') resolve(first);
+      }
+    }),
+  };
+  /** The server tells the page about a code: the next poll answers with it. */
+  const tell = (id: string, status: VerificationSession['status'], result?: SessionResult) => {
+    const next = answerOf(id, status, result);
+    known.set(id, next);
+    const watcher = watchers.get(id);
+    watcher?.onUpdate(next);
+    if (status === 'verified' || status === 'failed' || status === 'declined' || status === 'expired') watcher?.resolve(next);
+  };
+  return { client, tell, cancelled, known };
+};
+
+const dialog = () => {
+  const server = fakeServer();
+  const storage = memoryStorage();
+  const log = recorder();
+  const follower = createSessionFollower(server.client, INPUT, { dispatch: log.dispatch, storage, intervalMs: 1 });
+  return { ...server, storage, log, follower };
+};
+
+test('LG-26: closing the dialog cancels a code nobody scanned, and forgets it', async () => {
+  const d = dialog();
+  d.follower.start();
+  await tick();
+  assert.equal(d.log.state.phase, 'waiting');
+  assert.ok(d.storage.items.has('identra-apply-session'));
+  d.follower.close();
+  await tick();
+  assert.deepEqual(d.cancelled, [codeId(1)]);
+  assert.equal(d.storage.items.has('identra-apply-session'), false);
+});
+
+test('LG-26 and LG-15: closing the dialog does not cancel a code a phone scanned, and the tab keeps it', async () => {
+  const d = dialog();
+  d.follower.start();
+  await tick();
+  d.tell(codeId(1), 'request_retrieved');
+  d.follower.close();
+  await tick();
+  assert.deepEqual(d.cancelled, []);
+  assert.equal(JSON.parse(d.storage.items.get('identra-apply-session') ?? '{}').id, codeId(1));
+});
+
+test('LG-26: «Tạo mã mới» over a code nobody scanned cancels the old one; the new one is on screen', async () => {
+  const d = dialog();
+  d.follower.start();
+  await tick();
+  d.follower.start();
+  await tick();
+  assert.deepEqual(d.cancelled, [codeId(1)]);
+  const state = d.log.state;
+  assert.equal(state.phase === 'waiting' && state.sessionId, codeId(2));
+});
+
+test('LG-04: «Tạo mã mới» over a scanned code keeps following it; its result shows and stops the new one', async () => {
+  const d = dialog();
+  d.follower.start();
+  await tick();
+  d.tell(codeId(1), 'request_retrieved');
+  d.follower.start();
+  await tick();
+  assert.deepEqual(d.cancelled, []);
+  assert.equal(d.log.state.phase === 'waiting' && d.log.state.sessionId, codeId(2));
+  // The phone answers the OLD code.
+  d.tell(codeId(1), 'verified', passedResult);
+  await tick();
+  const state = d.log.state;
+  assert.equal(state.phase, 'verified');
+  assert.equal(state.phase === 'verified' && state.sessionId, codeId(1));
+  // The new code, nobody scanned, is cancelled; what the tab remembers is the answered one.
+  assert.deepEqual(d.cancelled, [codeId(2)]);
+  assert.equal(JSON.parse(d.storage.items.get('identra-apply-session') ?? '{}').id, codeId(1));
+  // A late answer of the new code changes nothing.
+  d.tell(codeId(2), 'failed', revokedResult);
+  await tick();
+  assert.equal(d.log.state.phase, 'verified');
+});
+
+test('LG-04: at most two codes are live: a third drops the oldest scanned one; a decline is a final answer too', async () => {
+  const d = dialog();
+  d.follower.start();
+  await tick();
+  d.tell(codeId(1), 'request_retrieved');
+  d.follower.start();
+  await tick();
+  d.tell(codeId(2), 'request_retrieved');
+  d.follower.start();
+  await tick();
+  assert.deepEqual(d.cancelled, []);
+  // Code 1 is no longer followed: its answer does not reach the page. Code 2's does.
+  d.tell(codeId(1), 'verified', passedResult);
+  await tick();
+  assert.equal(d.log.state.phase, 'waiting');
+  d.tell(codeId(2), 'declined');
+  await tick();
+  assert.equal(d.log.state.phase, 'declined');
+});
+
+test('LG-15: a reopened dialog goes straight to the waiting state or the result of the remembered session', async () => {
+  const first = dialog();
+  first.follower.start();
+  await tick();
+  const stored = JSON.parse(first.storage.items.get('identra-apply-session') ?? '{}') as Record<string, unknown>;
+  assert.deepEqual(Object.keys(stored).sort(), ['expiresAt', 'id', 'qr']);
+  assert.ok(!/ho_ten|Nguyễn/.test(JSON.stringify(stored)), 'no claims are stored');
+  first.tell(codeId(1), 'request_retrieved');
+
+  // Reopened: the same server and tab, a new dialog.
+  const log = recorder();
+  const second = createSessionFollower(first.client, INPUT, { dispatch: log.dispatch, storage: first.storage, intervalMs: 1 });
+  second.resume();
+  await tick();
+  assert.equal(log.state.phase === 'waiting' && log.state.status, 'request_retrieved');
+  assert.equal(log.state.phase === 'waiting' && log.state.qr, QR);
+  // The phone answered while the dialog was closed: reopened, the result is there.
+  first.known.set(codeId(1), { ...session('verified', passedResult), id: codeId(1) });
+  const third = recorder();
+  createSessionFollower(first.client, INPUT, { dispatch: third.dispatch, storage: first.storage, intervalMs: 1 }).resume();
+  await tick();
+  assert.equal(third.state.phase, 'verified');
+  second.close();
+});
+
+test('LG-15: «Tạo mã mới» forgets the remembered session; a gone or expired one is forgotten and the start screen stays', async () => {
+  const d = dialog();
+  d.follower.start();
+  await tick();
+  d.tell(codeId(1), 'request_retrieved');
+  d.follower.close();
+  d.follower.start();
+  await tick();
+  assert.equal(JSON.parse(d.storage.items.get('identra-apply-session') ?? '{}').id, codeId(2));
+
+  const gone = memoryStorage();
+  gone.setItem('identra-apply-session', JSON.stringify({ id: codeId(9), expiresAt: FUTURE, qr: QR }));
+  const log = recorder();
+  createSessionFollower(d.client, INPUT, { dispatch: log.dispatch, storage: gone, intervalMs: 1 }).resume();
+  await tick();
+  assert.equal(log.state.phase, 'idle');
+  assert.equal(gone.items.has('identra-apply-session'), false);
+});
+
+test('LG-15: the remembered session is read only while it is well formed and not older than the server keeps it', () => {
+  const key = 'identra-apply-session';
+  const at = (expiresAt: string, extra: Record<string, unknown> = {}) => {
+    const storage = memoryStorage();
+    storage.setItem(key, JSON.stringify({ id: codeId(1), expiresAt, ...extra }));
+    return storage;
+  };
+  const expiry = Date.parse('2026-12-04T10:05:00.000Z');
+  // Created at 10:00, so the server keeps it until 10:30: 25 minutes after the code's own expiry.
+  assert.equal(readApplySession(at('2026-12-04T10:05:00.000Z'), expiry + 24 * 60_000)?.id, codeId(1));
+  assert.equal(readApplySession(at('2026-12-04T10:05:00.000Z'), expiry + 25 * 60_000), null);
+  assert.equal(readApplySession(at('2026-12-04T10:05:00.000Z', { qr: 'https://evil.example/x' }), expiry)?.qr, null);
+  assert.equal(readApplySession(at('2026-12-04T10:05:00.000Z', { qr: QR }), expiry)?.qr, QR);
+  for (const bad of ['not json', '"text"', '{"id":"short","expiresAt":"2026-12-04T10:05:00.000Z"}', `{"id":"${codeId(1)}","expiresAt":"never"}`, 'null']) {
+    const storage = memoryStorage();
+    storage.setItem(key, bad);
+    assert.equal(readApplySession(storage, expiry), null, bad);
+  }
+  assert.equal(readApplySession(null, expiry), null);
 });

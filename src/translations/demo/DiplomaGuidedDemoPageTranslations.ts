@@ -111,7 +111,7 @@ export interface DiplomaGuidedDemoPageCopy {
   runSwitch: { label: string; x509: string; certnet: string; hint: string };
   /**
    * The CertNet run (?truong=certnet): what replaces the sentences about Identra's list and the certificate.
-   * That school is recognised through CertNet and shown by its identifier, without a name.
+   * That school is recognised through CertNet and shown by its identifier, with the name the recognising body wrote on CertNet when there is one.
    */
   certnetRun: Pick<DiplomaGuidedDemoPageCopy, 'happenedReceive' | 'happenedReceiveUnchecked' | 'contactChecks' | 'endRootTitle' | 'endRootBody'> & {
     receiveInstructions: readonly string[];
@@ -296,20 +296,20 @@ const vi: DiplomaGuidedDemoPageCopy = {
       'Bấm “Đăng nhập bằng tài khoản mẫu”. Bạn thấy hồ sơ tốt nghiệp của một sinh viên mẫu.',
       'Bấm “Nhận bằng tốt nghiệp”. Trường hiện mã nhận bằng và mã PIN 6 số.',
       'Bấm “Đưa mã này vào ví thử” (ngoài đời, bạn quét mã QR). Ví cho xem nơi gửi, loại giấy tờ và mã định danh trường tự khai. Không có tên trường: ví sẽ tìm trường qua CertNet.',
-      'Gõ mã PIN vào ví rồi bấm “Nhận giấy tờ”. Bằng hiện trong ví, nơi cấp hiện bằng mã định danh, và demo sang bước 2.',
+      'Gõ mã PIN vào ví rồi bấm “Nhận giấy tờ”. Bằng hiện trong ví, nơi cấp hiện bằng mã định danh (kèm tên nếu CertNet có tên do bên công nhận ghi), và demo sang bước 2.',
     ],
     registry: 'Ở lượt này, để biết con dấu đúng là của trường, bên kiểm tìm trường qua CertNet, một sổ đăng ký nơi cấp giấy tờ đang thử nghiệm.',
     happenedReceive: [
       'Trường ký tấm bằng bằng khóa riêng của trường rồi gửi thẳng vào ví của bạn.',
       'Bằng nằm trong ví này. Máy chủ chỉ ghi lại bằng đã cấp cho sinh viên nào và ô của nó trong danh sách thu hồi; nó không giữ nội dung bằng.',
       'Ví tự kiểm trước khi lưu: tìm trường qua CertNet, chữ ký khớp với khóa của trường ở đó, CertNet công nhận trường được cấp loại bằng này, bằng còn hiệu lực.',
-      'CertNet chưa ghi tên trường nên ví hiện trường bằng mã định danh, không có tên.',
+      'CertNet có thể có tên trường do bên công nhận ghi. Nếu có, ví hiện tên đó cùng mã định danh; nếu chưa có, ví hiện trường bằng mã định danh, không có tên.',
     ],
     happenedReceiveUnchecked: [
       'Trường ký tấm bằng bằng khóa riêng của trường rồi gửi thẳng vào ví của bạn.',
       'Bằng nằm trong ví này. Máy chủ chỉ ghi lại bằng đã cấp cho sinh viên nào và ô của nó trong danh sách thu hồi; nó không giữ nội dung bằng.',
       'Trước khi lưu, ví đã tìm thấy trường qua CertNet và thấy chữ ký khớp với khóa của trường ở đó. Nhưng lúc nhận, ví chưa có câu trả lời về việc CertNet có công nhận trường cho loại bằng này và bằng có còn hiệu lực hay không. Bằng được lưu với ghi chú chưa kiểm xong: mở bằng trong ví và bấm “Kiểm tra lại” sau.',
-      'CertNet chưa ghi tên trường nên ví hiện trường bằng mã định danh, không có tên.',
+      'CertNet có thể có tên trường do bên công nhận ghi. Nếu có, ví hiện tên đó cùng mã định danh; nếu chưa có, ví hiện trường bằng mã định danh, không có tên.',
     ],
     contactChecks: 'Để kiểm, nhà tuyển dụng tìm và nhận ra trường qua CertNet, rồi đọc danh sách thu hồi có chữ ký của trường; không hỏi ai về bạn.',
     endRootTitle: 'Chứng thư gốc mà ví dùng để nhận ra nhà tuyển dụng',
@@ -493,20 +493,20 @@ const en: DiplomaGuidedDemoPageCopy = {
       'Press “Sign in with a sample account”. You see a sample student\'s graduation record.',
       'Press “Receive the diploma”. The university shows a diploma code and a 6-digit PIN.',
       'Press “Put this code into the trial wallet” (in real life, you scan the QR code). The wallet shows where it comes from, what it is and the identifier the university gives for itself. There is no name: the wallet will look the university up through CertNet.',
-      'Type the PIN into the wallet and press “Accept document”. The diploma appears in the wallet with its issuer shown by identifier, and the demo moves to step 2.',
+      'Type the PIN into the wallet and press “Accept document”. The diploma appears in the wallet with its issuer shown by identifier (with its name too, if CertNet holds one recorded by the recognising body), and the demo moves to step 2.',
     ],
     registry: 'In this run, to know the seal really is the university\'s, the verifier looks the university up through CertNet, a register of document issuers being trialled.',
     happenedReceive: [
       'The university signed the diploma with its own private key and sent it straight to your wallet.',
       'The diploma is in this wallet. The server only records which student it was issued to and its slot in the revocation list; it does not keep the diploma\'s content.',
       'Before saving, the wallet checked by itself: it found the university through CertNet, the signature matches the university\'s key there, CertNet recognises it for this kind of diploma, and the diploma is valid.',
-      'CertNet records no name for the university yet, so the wallet shows it by its identifier, without a name.',
+      'CertNet may hold a name for the university, written by the body that recognises it. If it does, the wallet shows that name together with the identifier; if not, it shows the university by its identifier, without a name.',
     ],
     happenedReceiveUnchecked: [
       'The university signed the diploma with its own private key and sent it straight to your wallet.',
       'The diploma is in this wallet. The server only records which student it was issued to and its slot in the revocation list; it does not keep the diploma\'s content.',
       'Before saving, the wallet found the university through CertNet and saw that the signature matches the university\'s key there. But at receipt it got no answer on whether CertNet recognises the university for this kind of diploma and whether the diploma is still valid. The diploma is saved as not fully checked: open it in the wallet and press “Check again” later.',
-      'CertNet records no name for the university yet, so the wallet shows it by its identifier, without a name.',
+      'CertNet may hold a name for the university, written by the body that recognises it. If it does, the wallet shows that name together with the identifier; if not, it shows the university by its identifier, without a name.',
     ],
     contactChecks: 'To check, the employer found and recognised the university through CertNet, then read the university\'s signed revocation list; it asked nobody about you.',
     endRootTitle: 'The root certificate the wallet uses to recognise the employer',

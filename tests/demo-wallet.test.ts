@@ -22,6 +22,7 @@ import {
   offerProblemFor,
   requestProblemFor,
   requiredFields,
+  resolveProblemFor,
   safeText,
   sharingOptions,
   WALLET_HOME,
@@ -37,6 +38,7 @@ import {
   createCredentialVault,
   createInMemoryCredentialRepository,
   createInMemorySecretStorage,
+  NotSentError,
   WalletErrorCodes,
   type CredentialRow,
   type CredentialSummary,
@@ -295,13 +297,21 @@ test('after "the verifier could not check right now": locked to what was sent; s
   const twice = walletReducer(walletReducer(locked, { type: 'submit' }), { type: 'submitFailed', code: 'DID_RESOLUTION_UNAVAILABLE', attempt: { ...attempt, claimSetIndex: 0 } });
   assert.deepEqual(twice.name === 'requestConsent' && twice.delivered, attempt);
 
-  // The SDK's ends of a pinned request: another choice (REQUEST_INVALID), the third send's 503 (VERIFIER_ERROR), expiry, a lost answer.
-  for (const code of ['REQUEST_INVALID', 'VERIFIER_ERROR', 'REQUEST_EXPIRED', 'NETWORK_ERROR'] as const) {
+  // The SDK's ends of a pinned request: another choice (REQUEST_INVALID) and expiry.
+  for (const code of ['REQUEST_INVALID', 'REQUEST_EXPIRED'] as const) {
     assert.deepEqual(
       walletReducer(walletReducer(locked, { type: 'submit' }), { type: 'submitFailed', code, attempt }),
       { name: 'requestFailed', problem: 'requestUsedUp', delivered: ['ho_ten', 'nganh'] },
       `${code}: the request cannot be used again and what was sent stays sent`,
     );
+  }
+  // LG-16: an error answer or a lost answer leaves the SDK keeping the request for the same answer again: the screen stays locked
+  // to the first share, "Send again" is still there, and nothing is called used up before the SDK says so (REQUEST_INVALID).
+  for (const [code, problem] of [['VERIFIER_ERROR', 'submitVerifierError'], ['NETWORK_ERROR', 'submitNetwork']] as const) {
+    const again = walletReducer(walletReducer(locked, { type: 'submit' }), { type: 'submitFailed', code, attempt });
+    assert.equal(again.name === 'requestConsent' && again.problem, problem, code);
+    assert.deepEqual(again.name === 'requestConsent' && again.delivered, attempt, `${code}: still locked to the share first sent`);
+    assert.equal(again.name === 'requestConsent' && again.busy, false);
   }
   // A failure before sending leaves the pinned request as it was.
   const storage = walletReducer(walletReducer(locked, { type: 'submit' }), { type: 'submitFailed', code: 'STORAGE_ERROR', attempt });
@@ -326,7 +336,7 @@ test('the locked share screen as rendered: the pinned share only, "send again" o
     const copy = DEMO_WALLET_PANEL_TRANSLATIONS[locale];
     const view = consentView(screen.request, held, screen.optionIndex, locale, screen.delivered);
     const fieldList = (fields: readonly string[]) => fields.join(', ');
-    const controller = { share: async () => undefined, decline: () => undefined, choose: () => undefined };
+    const controller = { share: async () => undefined, decline: async () => undefined, choose: () => undefined };
     return renderToStaticMarkup(createElement(RequestConsent, { screen, view, held, copy, fieldList, documentName: () => 'Bằng', time: new Intl.DateTimeFormat('vi-VN'), clockOffsetMs: 0 }))
       + renderToStaticMarkup(createElement(RequestConsentActions, { screen, view, copy, fieldList, controller }));
   };
@@ -452,9 +462,12 @@ test('CertNet path: the wallet is told its network, so an offer declaring an ide
     });
     const wallet = createDemoWallet({ apiOrigin: CANONICAL, apiUrl: CANONICAL, trustedRoots, fetch: doFetch, certnet: resolveCertNetConfig('https://gateway.certnet.example', 'testnet') });
     const resolved = await wallet.offers.resolve(offerUri);
-    if (expected === true) assert.equal(resolved.ok, true, `${declared}: ${JSON.stringify(resolved)}`);
-    else assert.deepEqual(resolved, { ok: false, code: expected }, declared);
-    assert.ok(calls.every((call) => !call.url.includes('/token') && !call.url.includes('gateway.certnet.example')), 'no PIN sent, no gateway asked');
+    // The stand-in gateway here answers nothing useful, so the recognition is refused: past the network check, not before it.
+    assert.deepEqual(resolved, { ok: false, code: expected === true ? 'ISSUER_NOT_TRUSTED' : expected }, declared);
+    // The wallet's own network: CertNet is asked, once, whether it recognises the issuer for this type (LG-02), before any PIN.
+    // Another network: refused with no request to CertNet at all.
+    assert.ok(calls.every((call) => !call.url.includes('/token')), 'no PIN sent');
+    assert.equal(calls.some((call) => call.url.includes('gateway.certnet.example')), expected === true, `${declared}: the gateway is asked only for the wallet's own network`);
   }
 });
 
@@ -522,7 +535,9 @@ test('CertNet states map to their own text: saved, saved but not checked, CertNe
   assert.equal(waiting.name, 'offerConsent');
   assert.equal(waiting.name === 'offerConsent' && waiting.problem, 'certnetUnavailable');
   assert.equal(waiting.name === 'offerConsent' && waiting.busy, false);
-  assert.equal(acceptProblemFor({ ok: false, code: 'NETWORK_ERROR', retryable: true, codeRedeemed: false }), 'network', 'Identra unreachable stays that');
+  // LG-12: a token step that got no answer may have been taken by the issuer; after the code was redeemed it is a plain network failure.
+  assert.equal(acceptProblemFor({ ok: false, code: 'NETWORK_ERROR', retryable: true, codeRedeemed: false }), 'tokenNoAnswer');
+  assert.equal(acceptProblemFor({ ok: false, code: 'NETWORK_ERROR', retryable: true, codeRedeemed: true }), 'network', 'Identra unreachable stays that');
 
   const checking: WalletScreen = { name: 'offerChecking' };
   assert.deepEqual(walletReducer(checking, { type: 'offerRefused', code: 'OFFER_INVALID' }), { name: 'offerFailed', problem: 'offerInvalid' });
@@ -605,4 +620,119 @@ test('the wallet says how a CertNet issuer is looked up, never that it passed, a
   // Refused offer: only the issuer's own statement is known.
   assert.ok(vi.problems.offerNeedsCertNet.includes('tự khai') && !/Nơi cấp được kiểm tra qua CertNet/.test(vi.problems.offerNeedsCertNet));
   assert.ok(en.problems.offerNeedsCertNet.includes('The issuer says') && !/issuer is checked through CertNet/i.test(en.problems.offerNeedsCertNet));
+});
+
+// ---- Flow fixes of 04/12/2026 (LG-07, LG-12, LG-13, LG-02, LG-30, LG-17, LG-16) ---------------------------------
+
+test('LG-07: a browser that reports itself offline never gets the call: NotSentError, so a share is not pinned or counted', async () => {
+  const { calls, doFetch } = recordingFetch(() => new Response('{}'));
+  await assert.rejects(createBrowserFetch(doFetch, () => true)('https://api-identra.awncorp.vn/x'), (error: unknown) => error instanceof NotSentError);
+  assert.equal(calls.length, 0, 'nothing was called');
+  // Online: as before. Where the browser says nothing (no navigator.onLine), it is not "offline".
+  assert.equal((await createBrowserFetch(doFetch, () => false)('https://api-identra.awncorp.vn/x')).status, 200);
+  assert.equal(calls.length, 1);
+  assert.equal((await createBrowserFetch(doFetch)('https://api-identra.awncorp.vn/x')).status, 200, 'default: onLine is not false in Node');
+  // The same through a wallet: every call of it, including the one that carries a share.
+  const wallet = createDemoWallet({ apiOrigin: CANONICAL, apiUrl: CANONICAL, trustedRoots, fetch: doFetch, isOffline: () => true });
+  const before = calls.length;
+  const resolved = await wallet.offers.resolve(`openid-credential-offer://?credential_offer_uri=${encodeURIComponent(`${CANONICAL}/issuers/truong-mau/offers/abc`)}`);
+  assert.deepEqual(resolved.ok, false);
+  assert.equal(calls.length, before, 'an offline wallet sends nothing');
+});
+
+test('LG-07: certainly not sent keeps the share screen usable and says so; it is not the locked "may have been sent" state', () => {
+  const chosen = walletReducer(walletReducer(walletReducer(WALLET_HOME, { type: 'checkRequest' }), { type: 'requestResolved', request }), { type: 'chooseOption', optionIndex: 1 });
+  const failed = walletReducer(walletReducer(chosen, { type: 'submit' }), { type: 'submitFailed', code: 'NETWORK_ERROR', attempt, notSent: true });
+  assert.equal(failed.name === 'requestConsent' && failed.problem, 'notSent');
+  assert.equal(failed.name === 'requestConsent' && failed.delivered, null, 'nothing is pinned');
+  assert.equal(failed.name === 'requestConsent' && failed.optionIndex, 1, 'the choice is kept');
+  assert.equal(failed.name === 'requestConsent' && failed.busy, false);
+  // The same network error without `notSent` may have reached them: locked.
+  const maybe = walletReducer(walletReducer(chosen, { type: 'submit' }), { type: 'submitFailed', code: 'NETWORK_ERROR', attempt });
+  assert.equal(maybe.name === 'requestConsent' && maybe.problem, 'submitNetwork');
+  assert.deepEqual(maybe.name === 'requestConsent' && maybe.delivered, { ...attempt, maybeSent: true });
+  assert.equal(DEMO_WALLET_PANEL_TRANSLATIONS.vi.problems.notSent, 'Chưa gửi được: máy đang mất mạng. Chưa có gì được gửi. Bấm Gửi lại khi có mạng.');
+  // The button the text names says "Gửi lại" on this screen, and the sentence is amber (not sent, nothing decided).
+  const copy = DEMO_WALLET_PANEL_TRANSLATIONS.vi;
+  const held = [{ summary: { ...summary('c1', '2026-11-19T00:00:00Z', 'valid'), id: match.credentialId }, details: null }];
+  if (failed.name !== 'requestConsent') throw new Error('unreachable');
+  const html = renderToStaticMarkup(createElement(RequestConsentActions, {
+    screen: failed,
+    view: consentView(failed.request, held, failed.optionIndex, 'vi'),
+    copy,
+    fieldList: (fields: readonly string[]) => fields.join(', '),
+    controller: { share: async () => undefined, decline: async () => undefined, choose: () => undefined },
+  }));
+  assert.ok(html.includes(`>${copy.shareAgain}</button>`) && !html.includes(`>${copy.share}</button>`), 'the share button reads "Gửi lại"');
+  assert.ok(copy.problems.notSent.includes(copy.shareAgain));
+});
+
+test('LG-16: after an error answer or a dropped connection the screen is locked with "Send again", which sends the same answer again', () => {
+  const chosen = walletReducer(walletReducer(walletReducer(WALLET_HOME, { type: 'checkRequest' }), { type: 'requestResolved', request }), { type: 'chooseOption', optionIndex: 1 });
+  for (const [code, problem] of [['VERIFIER_ERROR', 'submitVerifierError'], ['NETWORK_ERROR', 'submitNetwork']] as const) {
+    const locked = walletReducer(walletReducer(chosen, { type: 'submit' }), { type: 'submitFailed', code, attempt });
+    assert.equal(locked.name === 'requestConsent' && locked.problem, problem);
+    assert.deepEqual(locked.name === 'requestConsent' && locked.delivered, { ...attempt, maybeSent: true });
+    assert.equal(walletReducer(locked, { type: 'chooseOption', optionIndex: 0 }), locked, 'no other option');
+    // Sent again and accepted: it had arrived.
+    const sent = walletReducer(walletReducer(locked, { type: 'submit' }), { type: 'submitted', verifierName: null, fields: attempt.fields });
+    assert.equal(sent.name, 'requestSent');
+    for (const locale of ['vi', 'en'] as const) {
+      const copy = DEMO_WALLET_PANEL_TRANSLATIONS[locale];
+      assert.ok(copy.problems[problem].includes(copy.shareAgain), `${locale}.${problem} names the button`);
+      assert.ok(!/tạo yêu cầu mới|create a new request/i.test(copy.problems[problem]), `${locale}.${problem}: the request is not over`);
+    }
+  }
+});
+
+test('LG-12: a token step that got no answer says the issuer may have the code; Try again; a used code means asking for a new one', () => {
+  assert.equal(acceptProblemFor({ ok: false, code: 'NETWORK_ERROR', retryable: true, codeRedeemed: false }), 'tokenNoAnswer');
+  assert.equal(offerProblemFor('NETWORK_ERROR'), 'network', 'opening an offer that cannot be reached is still just the network');
+  assert.equal(DEMO_WALLET_PANEL_TRANSLATIONS.vi.problems.tokenNoAnswer, 'Mất kết nối khi đang gửi mã. Có thể nơi cấp đã nhận mã. Bấm Thử lại; nếu ví báo mã đã được dùng, hãy xin trường một mã mới.');
+  const consent = walletReducer(walletReducer(walletReducer(WALLET_HOME, { type: 'checkOffer' }), { type: 'offerResolved', offer }), { type: 'accept' });
+  const again = walletReducer(consent, { type: 'accepted', result: { ok: false, code: 'NETWORK_ERROR', retryable: true, codeRedeemed: false } });
+  assert.equal(again.name === 'offerConsent' && again.problem, 'tokenNoAnswer', 'the same offer, retry stays possible');
+  assert.ok(DEMO_WALLET_PANEL_TRANSLATIONS.en.problems.tokenNoAnswer.includes('Try again'));
+});
+
+test('LG-13 and LG-02: a locked code, an issuer CertNet does not recognise, CertNet out of reach: each its own sentence, the PIN not used where it was not', () => {
+  assert.equal(offerProblemFor('OFFER_LOCKED'), 'offerLocked');
+  assert.equal(resolveProblemFor('ISSUER_NOT_TRUSTED'), 'offerIssuerNotRecognised');
+  assert.equal(resolveProblemFor('TRUST_LIST_UNAVAILABLE'), 'offerCertnetUnavailable');
+  assert.equal(resolveProblemFor('OFFER_LOCKED'), 'offerLocked');
+  assert.equal(resolveProblemFor('OFFER_EXPIRED'), 'offerExpired');
+  assert.equal(DEMO_WALLET_PANEL_TRANSLATIONS.vi.problems.offerLocked, 'Mã này bị khóa vì đã nhập sai PIN quá 5 lần. Nếu không phải bạn nhập, có thể ai đó đang dùng ảnh mã của bạn. Hãy xin trường một mã mới.');
+  const checking: WalletScreen = { name: 'offerChecking' };
+  assert.deepEqual(walletReducer(checking, { type: 'offerRefused', code: 'ISSUER_NOT_TRUSTED' }), { name: 'offerFailed', problem: 'offerIssuerNotRecognised' });
+  assert.deepEqual(walletReducer(checking, { type: 'offerRefused', code: 'TRUST_LIST_UNAVAILABLE' }), { name: 'offerFailed', problem: 'offerCertnetUnavailable' });
+  assert.deepEqual(walletReducer(checking, { type: 'offerRefused', code: 'OFFER_LOCKED' }), { name: 'offerFailed', problem: 'offerLocked' });
+  // After the PIN: five wrong PINs end the offer for good (not retryable), and it says why.
+  const consent = walletReducer(walletReducer(walletReducer(WALLET_HOME, { type: 'checkOffer' }), { type: 'offerResolved', offer }), { type: 'accept' });
+  assert.deepEqual(
+    walletReducer(consent, { type: 'accepted', result: { ok: false, code: 'OFFER_LOCKED', retryable: false, codeRedeemed: false } }),
+    { name: 'offerFailed', problem: 'offerLocked' },
+  );
+  for (const locale of ['vi', 'en'] as const) {
+    const { offerIssuerNotRecognised, offerCertnetUnavailable } = DEMO_WALLET_PANEL_TRANSLATIONS[locale].problems;
+    assert.match(offerIssuerNotRecognised, locale === 'vi' ? /PIN chưa bị dùng/ : /PIN has not been used/);
+    assert.match(offerCertnetUnavailable, locale === 'vi' ? /PIN chưa bị dùng/ : /PIN has not been used/);
+  }
+});
+
+test('LG-30 and LG-17: a request answered or expired, and a response that another one beat', () => {
+  assert.equal(requestProblemFor('REQUEST_EXPIRED', 'resolve'), 'requestExpired');
+  assert.equal(requestProblemFor('REQUEST_ANSWERED', 'submit'), 'requestAnswered');
+  assert.equal(DEMO_WALLET_PANEL_TRANSLATIONS.vi.problems.requestExpired, 'Yêu cầu này đã được trả lời hoặc đã hết hạn. Chưa có gì mới được gửi.');
+  assert.equal(DEMO_WALLET_PANEL_TRANSLATIONS.vi.problems.requestAnswered, 'Yêu cầu này đã được trả lời trước đó (có thể từ một điện thoại khác). Thông tin bạn gửi lần này không được dùng.');
+  const chosen = walletReducer(walletReducer(walletReducer(WALLET_HOME, { type: 'checkRequest' }), { type: 'requestResolved', request }), { type: 'chooseOption', optionIndex: 1 });
+  assert.deepEqual(
+    walletReducer(walletReducer(chosen, { type: 'submit' }), { type: 'submitFailed', code: 'REQUEST_ANSWERED', attempt }),
+    { name: 'requestFailed', problem: 'requestAnswered', delivered: null },
+  );
+  // Also after a locked retry: what was sent is not "still with them", so no "used up, what was sent stays".
+  const locked = walletReducer(walletReducer(chosen, { type: 'submit' }), { type: 'submitFailed', code: 'NETWORK_ERROR', attempt });
+  assert.deepEqual(
+    walletReducer(walletReducer(locked, { type: 'submit' }), { type: 'submitFailed', code: 'REQUEST_ANSWERED', attempt }),
+    { name: 'requestFailed', problem: 'requestAnswered', delivered: null },
+  );
 });

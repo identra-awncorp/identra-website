@@ -84,7 +84,7 @@ const fakeWallet = (options: { status?: CredentialSummary['status']; request?: R
         calls.submit.push(choice.claimSetIndex);
         return submitAnswer.promise;
       },
-      decline: () => { calls.decline += 1; return { ok: true as const }; },
+      decline: async () => { calls.decline += 1; return { ok: true as const, notified: false }; },
     },
   } as unknown as WalletLike;
   return { wallet, calls, acceptAnswer, submitAnswer };
@@ -199,8 +199,9 @@ test('after "could not check right now" the screen is locked: the same share goe
   };
   const delivered = { ok: false, code: 'DID_RESOLUTION_UNAVAILABLE', delivered: true } as Answer;
 
-  // Three sends at most: the third 503 is VERIFIER_ERROR, and the request is used up.
-  const { controller, sent, events } = script([delivered, delivered, { ok: false, code: 'VERIFIER_ERROR' }]);
+  // Three sends at most: the third 503 is VERIFIER_ERROR; the SDK keeps the request for the same answer, so the screen stays
+  // locked (LG-16) until the next "Send again" is answered REQUEST_INVALID: then the request is used up.
+  const { controller, sent, events } = script([delivered, delivered, { ok: false, code: 'VERIFIER_ERROR' }, { ok: false, code: 'REQUEST_INVALID' }]);
   controller.open(requestItem);
   await tick();
   controller.choose(1);
@@ -212,10 +213,14 @@ test('after "could not check right now" the screen is locked: the same share goe
   assert.equal(controller.getState().screen, locked, 'no other option once a share reached the verifier');
   await controller.share();
   await controller.share();
-  assert.deepEqual(sent, [{ credentialId: 'c1', claimSetIndex: 1 }, { credentialId: 'c1', claimSetIndex: 1 }, { credentialId: 'c1', claimSetIndex: 1 }], 'exactly the share first sent');
+  const third = controller.getState().screen;
+  assert.equal(third.name === 'requestConsent' && third.problem, 'submitVerifierError');
+  await controller.share();
+  const one = { credentialId: 'c1', claimSetIndex: 1 };
+  assert.deepEqual(sent, [one, one, one, one], 'exactly the share first sent');
   assert.deepEqual(controller.getState().screen, { name: 'requestFailed', problem: 'requestUsedUp', delivered: ['ho_ten', 'nganh'] });
   await controller.share();
-  assert.equal(sent.length, 3, 'nothing more is sent: no loop');
+  assert.equal(sent.length, 4, 'nothing more is sent: no loop');
   assert.deepEqual(events, [{ type: 'presentationDelivered', itemId: 2 }, { type: 'presentationDelivered', itemId: 2 }], 'nothing was concluded');
 
   // The SDK forgot the request (REQUEST_INVALID): used up as well.
@@ -312,7 +317,7 @@ const certnetWallet = (answers: RefreshAnswer[], acceptAnswers: AcceptResult[] =
       },
       remove: async () => ({ ok: true as const }),
     },
-    presentations: { resolve: async () => ({ ok: false as const, code: 'REQUEST_INVALID' as const }), submit: async () => ({ ok: true as const }), decline: () => ({ ok: true as const }) },
+    presentations: { resolve: async () => ({ ok: false as const, code: 'REQUEST_INVALID' as const }), submit: async () => ({ ok: true as const }), decline: async () => ({ ok: true as const, notified: false }) },
   } as unknown as WalletLike;
   return { wallet, calls };
 };
@@ -440,8 +445,8 @@ const pinningWallet = () => {
     live.set(request, key);
     return { ok: false as const, code: 'DID_RESOLUTION_UNAVAILABLE' as const, delivered: true as const };
   };
-  fake.wallet.presentations.decline = (request: ResolvedPresentation) =>
-    (live.delete(request) ? { ok: true as const } : { ok: false as const, code: 'REQUEST_INVALID' as const });
+  fake.wallet.presentations.decline = async (request: ResolvedPresentation) =>
+    (live.delete(request) ? { ok: true as const, notified: false } : { ok: false as const, code: 'REQUEST_INVALID' as const });
   return { wallet: fake.wallet, pins, sent, control };
 };
 const flush = async () => { for (let i = 0; i < 4; i += 1) await new Promise((r) => setImmediate(r)); };
@@ -629,8 +634,10 @@ test('M1: after a 500, a 503 for an X.509 document, a dropped connection or a ti
     const d = driver();
     d.sdk.control.answer = code;
     await runTrail(DELIVER, d);
-    assert.deepEqual(d.state().screen, { name: 'requestFailed', problem: code === 'VERIFIER_ERROR' ? 'submitVerifierError' : 'submitNetwork', delivered: null }, trigger);
     const lockedShare = { credentialId: 'c1', claimSetIndex: 1, fields: ['ho_ten', 'nganh'], maybeSent: true };
+    // LG-16: the SDK keeps the request for the same answer, so the screen is locked at once and "Send again" is on it.
+    const right = d.state().screen;
+    assert.deepEqual(right.name === 'requestConsent' && [right.delivered, right.problem], [lockedShare, code === 'VERIFIER_ERROR' ? 'submitVerifierError' : 'submitNetwork'], trigger);
     // The reviewer's PoC: the same request opened four more times, each time trying the broad option.
     for (const [i, before] of [[], ['stop'], ['home'], ['remount']].entries() as IterableIterator<[number, Action[]]>) {
       await runTrail([...before, 'open', 'choose0'], d);
@@ -694,4 +701,212 @@ test('M1: a failure before anything was sent (storage, key) locks nothing: the r
   d.sdk.control.answer = 'ok';
   await runTrail(['choose0', 'share'], d);
   assert.deepEqual(d.sdk.sent, [0], 'any option can still be chosen');
+});
+
+// ---- Flow fixes of 04/12/2026 (LG-07, LG-10, LG-11, LG-14, LG-16, LG-17) -------------------------------------------
+
+type RefreshOptions = { fresh?: boolean } | undefined;
+
+test('LG-10: "Check again" reads the status list now; the check made after a send does not ask for that', async () => {
+  const { controller, wallet } = (() => {
+    const fake = fakeWallet({ status: 'valid' });
+    const refreshes: { id: string; options: RefreshOptions }[] = [];
+    (fake.wallet.credentials as { refreshStatus: unknown }).refreshStatus = async (id: string, options: RefreshOptions) => {
+      refreshes.push({ id, options });
+      return { ok: true as const, status: 'valid' as const, checks: [], checkedAt: '', lastValidAt: null };
+    };
+    return { controller: createWalletController(fake.wallet, () => undefined, () => 'vi'), wallet: { refreshes, submitAnswer: fake.submitAnswer } };
+  })();
+  await controller.refresh();
+  await controller.checkAgain('c1');
+  assert.deepEqual(wallet.refreshes, [{ id: 'c1', options: { fresh: true } }], 'the person pressed it: a new answer, not a copy up to 15 minutes old');
+
+  controller.open(requestItem);
+  await tick();
+  wallet.refreshes.length = 0;
+  controller.choose(1);
+  const sharing = controller.share();
+  wallet.submitAnswer.resolve({ ok: true });
+  await sharing;
+  await tick();
+  assert.deepEqual(wallet.refreshes, [{ id: 'c1', options: undefined }], 'the check that follows a send is the wallet\'s own, from the cache as before');
+});
+
+/** A scripted wallet that records every status check and lets the test hold their answers back. */
+const checkingWallet = (status: CredentialSummary['status'] = 'valid', request: ResolvedPresentation = trustedRequest()) => {
+  const fake = fakeWallet({ status: 'valid', request });
+  let held: CredentialSummary['status'] = status;
+  const checks: { id: string; options: RefreshOptions }[] = [];
+  const gate = deferred<void>();
+  (fake.wallet.credentials as Record<string, unknown>).list = async () => [summary(held)];
+  (fake.wallet.credentials as Record<string, unknown>).get = async () => ({ ok: true as const, credential: details(held) });
+  (fake.wallet.credentials as Record<string, unknown>).refreshStatus = async (id: string, options: RefreshOptions) => {
+    checks.push({ id, options });
+    await gate.promise;
+    held = 'revoked';
+    return { ok: true as const, status: 'revoked' as const, checks: [], checkedAt: '', lastValidAt: null };
+  };
+  const events: WalletControllerEvent[] = [];
+  return { ...fake, events, checks, gate, controller: createWalletController(fake.wallet, (event) => events.push(event), () => 'vi') };
+};
+
+test('LG-11: opening a request checks every offered document again at once, in parallel, without holding the screen back', async () => {
+  const older = { ...match, credentialId: 'c2' };
+  const { controller, checks, gate } = checkingWallet('valid', trustedRequest([match, older]));
+  controller.open(requestItem);
+  await tick();
+  // The consent is there already, the re-checks (one per offered document, status list read now) still running.
+  assert.equal(controller.getState().screen.name, 'requestConsent', 'not held back by the checks');
+  assert.deepEqual(checks, [{ id: 'c1', options: { fresh: true } }, { id: 'c2', options: { fresh: true } }]);
+  gate.resolve();
+  await tick();
+});
+
+test('LG-11: a document the issuer revoked meanwhile is warned about before anything is sent, not hidden', async () => {
+  const { controller, gate, events } = checkingWallet('valid');
+  controller.open(requestItem);
+  await tick();
+  const before = controller.getState().screen;
+  assert.equal(before.name === 'requestConsent' && consentView(before.request, controller.getState().held, null, 'vi').blocked, null, 'nothing known against it yet');
+  assert.deepEqual(events, []);
+
+  gate.resolve();
+  await tick();
+  await tick();
+  assert.equal(controller.getState().screen.name, 'requestConsent', 'the document is not hidden: the screen stays');
+  const view = consentView(trustedRequest(), controller.getState().held, null, 'vi');
+  assert.equal(view.blocked, 'revoked');
+  assert.equal(view.match?.credentialId, 'c1', 'still shown');
+  assert.deepEqual(events, [{ type: 'presentationBlocked', itemId: 2, status: 'revoked' }], 'the page is told once');
+  assert.equal(W.vi.blocked.revoked, 'Bằng này đã bị nơi cấp thu hồi. Bên yêu cầu sẽ từ chối nếu bạn gửi, nên ví không gửi đi.');
+  assert.match(W.vi.blocked.suspended, /^Bằng này đang bị nơi cấp tạm dừng\./);
+  assert.match(W.en.blocked.revoked, /revoked this diploma/);
+});
+
+test('LG-11: a re-check that fails changes nothing; a request already sent once is not re-checked', async () => {
+  const failing = fakeWallet({ status: 'valid' });
+  (failing.wallet.credentials as Record<string, unknown>).refreshStatus = async () => { throw new Error('network'); };
+  const controller = createWalletController(failing.wallet, () => undefined, () => 'vi');
+  controller.open(requestItem);
+  await tick();
+  await tick();
+  assert.equal(controller.getState().screen.name, 'requestConsent');
+
+  // Locked to a share that reached the verifier: no re-check (the SDK's pin decides what can go).
+  const d = driver();
+  await runTrail(DELIVER, d);
+  let checks = 0;
+  (d.sdk.wallet.credentials as Record<string, unknown>).refreshStatus = async () => { checks += 1; return { ok: true as const, status: 'valid' as const, checks: [], checkedAt: '', lastValidAt: null }; };
+  await runTrail(['open'], d);
+  assert.equal(d.state().screen.name, 'requestConsent');
+  assert.equal(checks, 0);
+});
+
+test('LG-16: after a dropped connection "Send again" calls submit on the SAME request object first; {ok:true} then means it had arrived', async () => {
+  const fake = fakeWallet({ status: 'valid' });
+  const seen: ResolvedPresentation[] = [];
+  const answers: Awaited<ReturnType<WalletLike['presentations']['submit']>>[] = [{ ok: false, code: 'NETWORK_ERROR' }, { ok: true }];
+  (fake.wallet.presentations as { submit: unknown }).submit = async (request: ResolvedPresentation) => { seen.push(request); return answers.shift()!; };
+  const resolveCalls: string[] = [];
+  const innerResolve = fake.wallet.presentations.resolve;
+  (fake.wallet.presentations as { resolve: unknown }).resolve = async (text: string) => { resolveCalls.push(text); return innerResolve(text); };
+  const events: WalletControllerEvent[] = [];
+  const controller = createWalletController(fake.wallet, (event) => events.push(event), () => 'vi');
+  controller.open(requestItem);
+  await tick();
+  controller.choose(1);
+  await controller.share();
+  const locked = controller.getState().screen;
+  assert.equal(locked.name === 'requestConsent' && locked.problem, 'submitNetwork');
+  await controller.share();
+  assert.equal(seen.length, 2);
+  assert.equal(seen[0], seen[1], 'the very same object: the SDK resends the same answer');
+  assert.deepEqual(resolveCalls, [requestItem.text], 'the QR was not resolved again');
+  const sent = controller.getState().screen;
+  assert.deepEqual(sent.name === 'requestSent' && sent.fields, ['ho_ten', 'nganh'], 'it had arrived');
+  assert.deepEqual(events, [{ type: 'presentationSent', itemId: 2 }]);
+});
+
+test('LG-07: certainly not sent leaves the request unlocked and unremembered; the same screen sends it with any choice once online', async () => {
+  const fake = fakeWallet({ status: 'valid' });
+  const sent: number[] = [];
+  const answers: Awaited<ReturnType<WalletLike['presentations']['submit']>>[] = [{ ok: false, code: 'NETWORK_ERROR', notSent: true }, { ok: true }];
+  (fake.wallet.presentations as { submit: unknown }).submit = async (_request: ResolvedPresentation, choice: { claimSetIndex: number }) => { sent.push(choice.claimSetIndex); return answers.shift()!; };
+  const events: WalletControllerEvent[] = [];
+  const controller = createWalletController(fake.wallet, (event) => events.push(event), () => 'vi');
+  controller.open(requestItem);
+  await tick();
+  controller.choose(1);
+  await controller.share();
+  const offline = controller.getState().screen;
+  assert.deepEqual(offline.name === 'requestConsent' && [offline.problem, offline.delivered, offline.optionIndex], ['notSent', null, 1]);
+  assert.deepEqual(events, [], 'the page is told nothing: nothing was delivered');
+  // Not remembered as sent: opening the same request again is an ordinary choice, and another option is allowed.
+  controller.home();
+  controller.open({ ...requestItem, id: 3 });
+  await tick();
+  const reopened = controller.getState().screen;
+  assert.deepEqual(reopened.name === 'requestConsent' && [reopened.problem, reopened.delivered], [null, null]);
+  controller.choose(0);
+  await controller.share();
+  assert.deepEqual(sent, [1, 0], 'a different option can go: nothing was pinned');
+});
+
+test('LG-17: another response won; the wallet says so and does not call what it sent "still with them"', async () => {
+  const fake = fakeWallet({ status: 'valid' });
+  const answers: Awaited<ReturnType<WalletLike['presentations']['submit']>>[] = [{ ok: false, code: 'REQUEST_ANSWERED' }];
+  (fake.wallet.presentations as { submit: unknown }).submit = async () => answers.shift()!;
+  const controller = createWalletController(fake.wallet, () => undefined, () => 'vi');
+  controller.open(requestItem);
+  await tick();
+  controller.choose(1);
+  await controller.share();
+  assert.deepEqual(controller.getState().screen, { name: 'requestFailed', problem: 'requestAnswered', delivered: null });
+  // Opened again: the verifier no longer serves it (404, REQUEST_EXPIRED at resolve): "answered or expired", not "used up, sent before".
+  (fake.wallet.presentations as { resolve: unknown }).resolve = async () => ({ ok: false as const, code: 'REQUEST_EXPIRED' as const });
+  controller.home();
+  controller.open({ ...requestItem, id: 4 });
+  await tick();
+  assert.deepEqual(controller.getState().screen, { name: 'requestFailed', problem: 'requestExpired', delivered: null });
+});
+
+test('LG-14: declining is awaited: the screen and the page move at once, the SDK call is finished before decline() settles, a failing one costs the visitor nothing', async () => {
+  const fake = fakeWallet({ status: 'valid' });
+  const told = deferred<{ ok: true; notified: boolean }>();
+  let called = 0;
+  (fake.wallet.presentations as { decline: unknown }).decline = () => { called += 1; return told.promise; };
+  const events: WalletControllerEvent[] = [];
+  const controller = createWalletController(fake.wallet, (event) => events.push(event), () => 'vi');
+  controller.open(requestItem);
+  await tick();
+  let settled = false;
+  const declining = controller.decline().then(() => { settled = true; });
+  assert.equal(called, 1);
+  assert.equal(controller.getState().screen.name, 'requestDeclined', 'no waiting for the network');
+  assert.deepEqual(events, [{ type: 'presentationDeclined', itemId: 2 }]);
+  await tick();
+  assert.equal(settled, false, 'awaited');
+  told.resolve({ ok: true, notified: true });
+  await declining;
+  assert.equal(settled, true);
+
+  const broken = fakeWallet({ status: 'valid' });
+  (broken.wallet.presentations as { decline: unknown }).decline = async () => { throw new Error('network'); };
+  const second = createWalletController(broken.wallet, () => undefined, () => 'vi');
+  second.open(requestItem);
+  await tick();
+  await second.decline();
+  assert.equal(second.getState().screen.name, 'requestDeclined');
+});
+
+test('LG-14: after a share this wallet sent, dropping the request whose pin lapsed does not tell the verifier "declined"', async () => {
+  const d = driver();
+  let declines = 0;
+  const inner = d.sdk.wallet.presentations.decline;
+  d.sdk.wallet.presentations.decline = async (request: ResolvedPresentation) => { declines += 1; return inner(request); };
+  await runTrail(DELIVER, d);
+  d.sdk.control.pinLapsed = true;
+  await runTrail(['open'], d);
+  assert.deepEqual(d.state().screen, { name: 'requestFailed', problem: 'requestUsedUp', delivered: ['ho_ten', 'nganh'] });
+  assert.equal(declines, 0, 'the SDK would send access_denied now (no pin is left): false after a share that was sent');
 });

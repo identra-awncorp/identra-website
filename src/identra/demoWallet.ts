@@ -21,6 +21,7 @@ import {
   createSoftwareKeyStore,
   createWallet,
   DEFAULT_MAX_BYTES,
+  NotSentError,
   PROTOCOL_TIMEOUT_MS,
   type Wallet,
 } from '@identra/sdk-app';
@@ -37,10 +38,15 @@ const tooLarge = (status: number, size: number) =>
  * The SDK's HttpFetch on top of the browser's fetch (architecture section 2): never follows a redirect
  * (`manual`: the browser hands back an opaque answer, reported as a 3xx so the wallet refuses it), aborts
  * at `timeoutMs` (body included) and stops reading as soon as the body passes `maxBytes`. No cookies, no
- * HTTP cache, no referrer.
+ * HTTP cache, no referrer. A browser that reports itself offline never gets the call: `NotSentError` tells the wallet
+ * that nothing was sent, so a share is neither pinned nor counted (LG-07). Any other failure stays "may have been sent".
  */
-export const createBrowserFetch = (doFetch: typeof fetch = (...args) => globalThis.fetch(...args)): HttpFetch =>
+export const createBrowserFetch = (
+  doFetch: typeof fetch = (...args) => globalThis.fetch(...args),
+  isOffline: () => boolean = () => globalThis.navigator?.onLine === false,
+): HttpFetch =>
   async (url, init) => {
+    if (isOffline()) throw new NotSentError('the browser is offline');
     const maxBytes = init?.maxBytes ?? DEFAULT_MAX_BYTES;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), init?.timeoutMs ?? PROTOCOL_TIMEOUT_MS);
@@ -100,6 +106,8 @@ export interface DemoWalletOptions {
   trustedRoots: Uint8Array[];
   /** Tests only: the browser's fetch stand-in. */
   fetch?: typeof fetch;
+  /** Tests only: stands in for `navigator.onLine === false`. */
+  isOffline?: () => boolean;
   /** The wallet's clock; the page passes one corrected by the server's clock (a wrong device clock breaks every time check). */
   clock?: { now(): Date };
   /** The CertNet gateway (config.ts); null or absent: the CertNet path is off, as without this option. */
@@ -132,8 +140,8 @@ export const createCertNetPath = (certnet: CertNetConfig, browserFetch: HttpFetc
 };
 
 /** A fresh wallet with nothing in it. Each call is a new "phone": new keys, empty vault. */
-export const createDemoWallet = ({ apiOrigin, apiUrl, trustedRoots, fetch: doFetch, clock = { now: () => new Date() }, certnet = null }: DemoWalletOptions): Wallet => {
-  const browserFetch = createBrowserFetch(doFetch);
+export const createDemoWallet = ({ apiOrigin, apiUrl, trustedRoots, fetch: doFetch, isOffline, clock = { now: () => new Date() }, certnet = null }: DemoWalletOptions): Wallet => {
+  const browserFetch = createBrowserFetch(doFetch, isOffline);
   const fetchForWallet = apiUrl === apiOrigin ? browserFetch : createMappedFetch(browserFetch, { [apiOrigin]: apiUrl });
   const random = { bytes: (n: number) => globalThis.crypto.getRandomValues(new Uint8Array(n)) };
   return createWallet({

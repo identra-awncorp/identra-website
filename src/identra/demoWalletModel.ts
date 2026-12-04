@@ -122,8 +122,16 @@ export const WALLET_PROBLEMS = [
   'offerInvalid',
   /** An offer whose issuer is checked through CertNet while the wallet has no CertNet configuration (TRUST_PATH_UNSUPPORTED). */
   'offerNeedsCertNet',
+  /** Five wrong PINs ended the offer (OFFER_LOCKED): someone holding a picture of the code may be guessing (LG-13). */
+  'offerLocked',
+  /** At the opening of an offer on the CertNet path: CertNet does not recognise the issuer; the PIN is not used yet (LG-02). */
+  'offerIssuerNotRecognised',
+  /** At the opening of an offer on the CertNet path: CertNet did not answer; nothing is spent (LG-02). */
+  'offerCertnetUnavailable',
   'notAllowed',
   'network',
+  /** At receipt: the token step got no answer, so the issuer may have taken the code (NETWORK_ERROR, code not redeemed; LG-12). */
+  'tokenNoAnswer',
   /** At receipt: CertNet did not answer, so the issuer is not checked yet; nothing stored, retry without the PIN. */
   'certnetUnavailable',
   'issuerError',
@@ -141,6 +149,10 @@ export const WALLET_PROBLEMS = [
   /** At sending: the verifier got the document but could not check it now (CertNet out of reach); nothing concluded, the same request can be sent again. */
   'verifierCouldNotCheck',
   'requestClosed',
+  /** The verifier says another response already answered this request: what this wallet sent was not used (LG-17). */
+  'requestAnswered',
+  /** The device is offline and nothing left it: the same request can be sent again (LG-07). */
+  'notSent',
   /** After a 'verifierCouldNotCheck' send: the request cannot be sent again (used up, expired, closed or lost); what was sent stays sent. */
   'requestUsedUp',
   /**
@@ -157,6 +169,7 @@ export const offerProblemFor = (code: WalletErrorCode): WalletProblem => {
     case 'TX_CODE_WRONG': return 'pinWrong';
     case 'TX_CODE_REQUIRED': return 'pinRequired';
     case 'OFFER_EXPIRED': return 'offerExpired';
+    case 'OFFER_LOCKED': return 'offerLocked';
     case 'OFFER_INVALID': return 'offerInvalid';
     case 'TRUST_PATH_UNSUPPORTED': return 'offerNeedsCertNet';
     case 'URL_NOT_ALLOWED': return 'notAllowed';
@@ -173,6 +186,16 @@ export const offerProblemFor = (code: WalletErrorCode): WalletProblem => {
 };
 
 /**
+ * Why an offer could not be opened (before any PIN): CertNet's own answers about the issuer are said as such, with the
+ * PIN not used; every other code is as for an accept.
+ */
+export const resolveProblemFor = (code: WalletErrorCode): WalletProblem => {
+  if (code === 'ISSUER_NOT_TRUSTED') return 'offerIssuerNotRecognised';
+  if (code === 'TRUST_LIST_UNAVAILABLE') return 'offerCertnetUnavailable';
+  return offerProblemFor(code);
+};
+
+/**
  * A failed accept: an issuer CertNet could not resolve is "not checked yet", not a network failure of Identra; an issuer
  * CertNet answered about (`ISSUER_NOT_TRUSTED` at the CertNet path's trust step, wrong kind of document or outside its
  * recognition period) is "not recognised for this kind of document", a final answer.
@@ -181,6 +204,8 @@ export const acceptProblemFor = (result: AcceptFailure): WalletProblem => {
   const checks = result.checks ?? [];
   if (checks.some((check) => check.code === 'DID_RESOLUTION_UNAVAILABLE')) return 'certnetUnavailable';
   if (checks.some((check) => check.id === 'did_resolution') && checks.some((check) => check.id === 'issuer_trust' && !check.ok && check.code === 'ISSUER_NOT_TRUSTED')) return 'issuerNotRecognised';
+  // The token step got no answer: the issuer may have taken the code, so the next try can find it used (LG-12).
+  if (result.code === 'NETWORK_ERROR' && !result.codeRedeemed) return 'tokenNoAnswer';
   return offerProblemFor(result.code);
 };
 
@@ -192,6 +217,7 @@ export const requestProblemFor = (code: WalletErrorCode, stage: 'resolve' | 'sub
       case 'DID_RESOLUTION_UNAVAILABLE': return 'verifierCouldNotCheck';
       case 'REQUEST_INVALID': return 'requestClosed';
       case 'REQUEST_EXPIRED': return 'requestExpired';
+      case 'REQUEST_ANSWERED': return 'requestAnswered';
       case 'VERIFIER_NOT_TRUSTED': return 'verifierUntrusted';
       case 'STORAGE_ERROR':
       case 'KEY_NOT_FOUND': return 'storage';
@@ -345,8 +371,8 @@ export type WalletEvent =
   | { type: 'chooseOption'; optionIndex: number }
   | { type: 'submit' }
   | { type: 'submitted'; verifierName: string | null; fields: string[] }
-  /** `attempt`: what this send carried. */
-  | { type: 'submitFailed'; code: WalletErrorCode; attempt: DeliveredShare }
+  /** `attempt`: what this send carried. `notSent`: the device certainly sent nothing (offline), so nothing is pinned or counted. */
+  | { type: 'submitFailed'; code: WalletErrorCode; attempt: DeliveredShare; notSent?: boolean }
   | { type: 'declined' };
 
 export const WALLET_HOME: WalletScreen = { name: 'home' };
@@ -362,7 +388,7 @@ export const walletReducer = (state: WalletScreen, event: WalletEvent): WalletSc
     case 'offerResolved':
       return state.name === 'offerChecking' ? { name: 'offerConsent', offer: event.offer, busy: false, problem: null } : state;
     case 'offerRefused':
-      return state.name === 'offerChecking' ? { name: 'offerFailed', problem: offerProblemFor(event.code) } : state;
+      return state.name === 'offerChecking' ? { name: 'offerFailed', problem: resolveProblemFor(event.code) } : state;
     case 'accept':
       return state.name === 'offerConsent' && !state.busy ? { ...state, busy: true, problem: null } : state;
     case 'accepted': {
@@ -405,11 +431,20 @@ export const walletReducer = (state: WalletScreen, event: WalletEvent): WalletSc
       return state.name === 'requestConsent' ? { name: 'requestSent', verifierName: event.verifierName, fields: event.fields } : state;
     case 'submitFailed': {
       if (state.name !== 'requestConsent') return state;
+      // The device sent nothing (offline): the screen stays as it was, the same request can be sent again.
+      if (event.notSent && event.code === 'NETWORK_ERROR') return { ...state, busy: false, problem: 'notSent' };
       const problem = requestProblemFor(event.code, 'submit');
       // Received but not checked now: the request stays open, locked to what was sent.
       if (problem === 'verifierCouldNotCheck') return { ...state, busy: false, problem, delivered: state.delivered ?? event.attempt };
+      // It may have arrived (an error answer, a dropped connection) and the SDK keeps the request for the same answer
+      // again: locked to what was sent, "Send again" resends it, and {ok:true} then means it had arrived (LG-16).
+      if (problem === 'submitNetwork' || problem === 'submitVerifierError') {
+        return { ...state, busy: false, problem, delivered: state.delivered ?? { ...event.attempt, maybeSent: true } };
+      }
+      // Another response was used instead of this one: nothing of it stays with the verifier to be reported.
+      if (problem === 'requestAnswered') return { name: 'requestFailed', problem, delivered: null };
       // The request was answered or closed: it cannot be used again, a new one is needed.
-      const ended = problem === 'requestClosed' || problem === 'requestExpired' || problem === 'submitNetwork' || problem === 'submitVerifierError';
+      const ended = problem === 'requestClosed' || problem === 'requestExpired';
       if (!ended) return { ...state, busy: false, problem };
       // After a share that reached the verifier, say that the request is used up and what it already holds.
       return state.delivered
@@ -602,9 +637,12 @@ export const createWalletController = (
     });
   };
 
-  /** Re-checks a stored document and keeps CertNet's part of the answer for the detail screen. */
-  const recheck = async (credentialId: string) => {
-    const result = await wallet.credentials.refreshStatus(credentialId);
+  /**
+   * Re-checks a stored document and keeps CertNet's part of the answer for the detail screen. `fresh`: the visitor wants a
+   * new answer, so the status list is read now and not taken from the copy up to 15 minutes old (LG-10).
+   */
+  const recheck = async (credentialId: string, fresh = false) => {
+    const result = await wallet.credentials.refreshStatus(credentialId, fresh ? { fresh: true } : undefined);
     const held = await refreshHeld();
     const trustPath = held.find((item) => item.summary.id === credentialId)?.summary.trustPath ?? 'x509';
     const note = result.ok ? checkNoteFor(trustPath, result.checks) : null;
@@ -613,6 +651,17 @@ export const createWalletController = (
     else delete notes[credentialId];
     set({ notes });
     return result;
+  };
+
+  /**
+   * A request opened: the documents it could use are checked again now, in parallel and without holding the screen back
+   * (LG-11). A document the issuer has meanwhile revoked or suspended is then known to the screen, which says so before
+   * anything is sent (the stored status decides, as it always did).
+   */
+  const recheckOffered = async (request: ResolvedPresentation) => {
+    await Promise.all(request.matches.map((match) => wallet.credentials.refreshStatus(match.credentialId, { fresh: true }).catch(() => undefined)));
+    await refreshHeld().catch(() => undefined);
+    reportBlocked();
   };
 
   const reportBlocked = () => {
@@ -660,11 +709,13 @@ export const createWalletController = (
               dispatch({ type: 'requestResolved', request: result.request, delivered: pinned });
               onEvent({ type: 'presentationDelivered', itemId: item.id });
             } else if (before || result.request.pinned) {
-              // The SDK no longer holds what was sent (its pin lapsed): nothing can be sent for it any more.
-              wallet.presentations.decline(result.request);
+              // The SDK no longer holds what was sent (its pin lapsed): nothing can be sent for it any more. Dropping it
+              // tells a trusted verifier "declined" when no pin is left, which after a share this wallet sent would be false.
+              if (!before || result.request.pinned) void wallet.presentations.decline(result.request);
               dispatch({ type: 'requestUsedUp', fields: before?.fields ?? null });
             } else {
               dispatch({ type: 'requestResolved', request: result.request, delivered: null });
+              void recheckOffered(result.request);
             }
           } else if (before && (result.code === 'REQUEST_INVALID' || result.code === 'REQUEST_EXPIRED')) {
             // Sent as often as allowed, or closed: say so, and what it already holds.
@@ -732,24 +783,30 @@ export const createWalletController = (
         // Received, not checked: remembered whatever the screen shows now.
         sentBefore.set(requestKey(item.text), attempt);
         onEvent({ type: 'presentationDelivered', itemId: item.id });
-      } else if (!screen.delivered && (result.code === 'VERIFIER_ERROR' || result.code === 'NETWORK_ERROR')) {
+      } else if (!screen.delivered && !result.notSent && (result.code === 'VERIFIER_ERROR' || result.code === 'NETWORK_ERROR')) {
         // The POST may have reached the verifier (the SDK pins the request to it too): only this same share may go again.
+        // Not when nothing left the device (`notSent`): nothing is pinned, the choice stays free.
         sentBefore.set(requestKey(item.text), { ...attempt, maybeSent: true });
       }
       if (op !== operation) {
         set({});
         return;
       }
-      dispatch(result.ok ? { type: 'submitted', verifierName: view.verifierName, fields: attempt.fields } : { type: 'submitFailed', code: result.code, attempt });
+      dispatch(result.ok ? { type: 'submitted', verifierName: view.verifierName, fields: attempt.fields } : { type: 'submitFailed', code: result.code, attempt, ...(result.notSent && { notSent: true }) });
     },
 
-    decline() {
+    /**
+     * The screen and the page move on at once; the SDK's decline (which also tells a trusted verifier nothing was shared,
+     * LG-14) is awaited after that, so the visitor never waits for the network.
+     */
+    async decline(): Promise<void> {
       const screen = state.screen;
       if (screen.name !== 'requestConsent' || screen.busy || inFlight || !currentItem) return;
-      wallet.presentations.decline(screen.request);
+      const told = wallet.presentations.decline(screen.request);
       dispatch({ type: 'declined' });
       // Stopping after a share reached the verifier is not a refusal: they hold what was sent.
       if (!screen.delivered) onEvent({ type: 'presentationDeclined', itemId: currentItem.id });
+      await told.catch(() => undefined);
     },
 
     home() {
@@ -771,7 +828,7 @@ export const createWalletController = (
       // The check asks CertNet again: the name shown until now is not shown while the answer is pending.
       const lookup = certnet ? ++lookups : lookups;
       set({ checking: { id: credentialId, failed: false }, ...(certnet ? { lookup: { id: credentialId, state: 'loading' as const } } : {}) });
-      const result = await recheck(credentialId);
+      const result = await recheck(credentialId, true);
       if (certnet && lookup === lookups) set({ lookup: { id: credentialId, state: 'done', name: result.ok ? result.issuerDisplayName ?? null : null } });
       set({ checking: result.ok && result.status !== 'unknown' ? null : { id: credentialId, failed: true } });
     },

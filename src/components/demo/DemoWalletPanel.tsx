@@ -201,7 +201,7 @@ function Working({ text, testId, slowText }: { text: string; testId: string; slo
 }
 
 /** "Could not be checked right now" is amber, as in the employer result; every other problem is a refusal. */
-const UNCHECKED_PROBLEMS: readonly string[] = ['verifierCouldNotCheck', 'certnetUnavailable', 'trustListUnavailable'];
+const UNCHECKED_PROBLEMS: readonly string[] = ['verifierCouldNotCheck', 'certnetUnavailable', 'trustListUnavailable', 'notSent', 'tokenNoAnswer'];
 
 function Problem({ text, testId, problem }: { text: string; testId: string; problem?: string }) {
   const unchecked = problem !== undefined && UNCHECKED_PROBLEMS.includes(problem);
@@ -567,7 +567,7 @@ export default function DemoWalletPanel({ locale, inbox, generation, clockOffset
       <>
         <button type="button" onClick={() => void accept()} disabled={screen.busy} className={primaryButton} data-testid="wallet-accept">
           {screen.busy && <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />}
-          {screen.busy ? copy.accepting : copy.accept}
+          {screen.busy ? copy.accepting : screen.problem === 'tokenNoAnswer' ? copy.retry : copy.accept}
         </button>
         {screen.busy && offer.issuerDid && <SlowNote text={copy.slowCertNet} />}
         {showIncomplete && <p className="type-body-sm text-center text-slate-600">{copy.pinIncomplete}</p>}
@@ -714,7 +714,7 @@ export function RequestConsentActions({
           {screen.busy ? <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" /> : <RefreshCw aria-hidden="true" className="h-4 w-4" />}
           {screen.busy ? copy.sending : copy.shareAgain}
         </button>
-        <button type="button" onClick={() => controller.decline()} disabled={screen.busy} className={quietButton} data-testid="wallet-decline">{copy.stop}</button>
+        <button type="button" onClick={() => void controller.decline()} disabled={screen.busy} className={quietButton} data-testid="wallet-decline">{copy.stop}</button>
       </>
     );
   }
@@ -758,11 +758,11 @@ export function RequestConsentActions({
       {choosable && (
         <button type="button" onClick={() => void controller.share()} disabled={screen.busy || !view.canShare} className={`${primaryButton} mt-1`} data-testid="wallet-share">
           {screen.busy && <Loader2 aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />}
-          {screen.busy ? copy.sending : copy.share}
+          {screen.busy ? copy.sending : screen.problem === 'notSent' ? copy.shareAgain : copy.share}
         </button>
       )}
       {choosable && !view.canShare && !screen.busy && <p className="type-body-sm text-center text-slate-600" data-testid="wallet-choose-first">{copy.chooseFirst}</p>}
-      <button type="button" onClick={() => controller.decline()} disabled={screen.busy} className={choosable ? quietButton : primaryButton} data-testid="wallet-decline">{copy.decline}</button>
+      <button type="button" onClick={() => void controller.decline()} disabled={screen.busy} className={choosable ? quietButton : primaryButton} data-testid="wallet-decline">{copy.decline}</button>
     </>
   );
 }

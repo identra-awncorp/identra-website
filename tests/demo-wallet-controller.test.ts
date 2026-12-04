@@ -9,7 +9,11 @@
 // sharing with (and no name or purpose for) an untrusted verifier, a known-revoked diploma is never sent.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import type { AcceptResult, CredentialDetails, CredentialSummary, ResolvedOffer, ResolvedPresentation } from '@identra/sdk-app';
+import { RequestConsent } from '../src/components/demo/DemoWalletPanel';
+import { DEMO_WALLET_PANEL_TRANSLATIONS as W } from '../src/translations/demo/DemoWalletPanelTranslations';
 import {
   consentView,
   createWalletController,
@@ -407,7 +411,8 @@ const pinningWallet = () => {
   const pins = new Map<string, Pin>();
   const live = new Map<object, string>();
   const sent: number[] = [];
-  const control = { answer: 'delivered' as 'delivered' | 'ok', pinLapsed: false };
+  /** `VERIFIER_ERROR` / `NETWORK_ERROR`: the POST may have reached the verifier (sdk-app pins then too); `STORAGE_ERROR`: failed before it. */
+  const control = { answer: 'delivered' as 'delivered' | 'ok' | 'VERIFIER_ERROR' | 'NETWORK_ERROR' | 'STORAGE_ERROR', pinLapsed: false };
   const keyOf = (text: string) => { const q = new URL(text).searchParams; return `${q.get('client_id')} ${q.get('request_uri')}`; };
   const fake = fakeWallet({ status: 'valid' });
   fake.wallet.presentations.resolve = async (text: string) => {
@@ -424,11 +429,13 @@ const pinningWallet = () => {
     live.delete(request);
     const pin = control.pinLapsed ? undefined : pins.get(key);
     if (pin && (pin.sends >= 3 || pin.credentialId !== choice.credentialId || pin.claimSetIndex !== choice.claimSetIndex)) return { ok: false as const, code: 'REQUEST_INVALID' as const };
+    if (control.answer === 'STORAGE_ERROR') return live.set(request, key), { ok: false as const, code: control.answer };
     sent.push(choice.claimSetIndex);
     if (pin) pin.sends += 1;
     if (control.answer === 'ok') return { ok: true as const };
     const held = pin ?? { credentialId: choice.credentialId, claimSetIndex: choice.claimSetIndex, sends: 1 };
     pins.set(key, held);
+    if (control.answer === 'VERIFIER_ERROR' || control.answer === 'NETWORK_ERROR') return { ok: false as const, code: control.answer };
     if (held.sends >= 3) return { ok: false as const, code: 'VERIFIER_ERROR' as const };
     live.set(request, key);
     return { ok: false as const, code: 'DID_RESOLUTION_UNAVAILABLE' as const, delivered: true as const };
@@ -612,4 +619,79 @@ test('N1: two spellings of the same request (parameter order, percent-encoding, 
     await flush();
     assert.deepEqual(again.getState().screen, { name: 'requestFailed', problem: 'requestUsedUp', delivered: ['ho_ten', 'nganh'] }, text);
   }
+});
+
+// M1: a send whose POST may have reached the verifier without a clear answer locks the request like the 503 does.
+const MAYBE_SENT = { 500: 'VERIFIER_ERROR', '503 for an X.509 document': 'VERIFIER_ERROR', 'connection dropped': 'NETWORK_ERROR', timeout: 'NETWORK_ERROR' } as const;
+
+test('M1: after a 500, a 503 for an X.509 document, a dropped connection or a timeout, the same request reopens locked to what was sent; another option is refused and nothing more is sent', async () => {
+  for (const [trigger, code] of Object.entries(MAYBE_SENT)) {
+    const d = driver();
+    d.sdk.control.answer = code;
+    await runTrail(DELIVER, d);
+    assert.deepEqual(d.state().screen, { name: 'requestFailed', problem: code === 'VERIFIER_ERROR' ? 'submitVerifierError' : 'submitNetwork', delivered: null }, trigger);
+    const lockedShare = { credentialId: 'c1', claimSetIndex: 1, fields: ['ho_ten', 'nganh'], maybeSent: true };
+    // The reviewer's PoC: the same request opened four more times, each time trying the broad option.
+    for (const [i, before] of [[], ['stop'], ['home'], ['remount']].entries() as IterableIterator<[number, Action[]]>) {
+      await runTrail([...before, 'open', 'choose0'], d);
+      const screen = d.state().screen;
+      assert.deepEqual(screen.name === 'requestConsent' && [screen.delivered, screen.problem, screen.optionIndex], [lockedShare, 'sentMaybeBefore', null], `${trigger}, reopen ${i}`);
+      if (screen.name === 'requestConsent') {
+        // Straight to the SDK with the broad option: refused, nothing sent.
+        assert.deepEqual(await d.sdk.wallet.presentations.submit(screen.request, { credentialId: 'c1', claimSetIndex: 0 }), { ok: false, code: 'REQUEST_INVALID' });
+        const html = renderToStaticMarkup(createElement(RequestConsent, { screen, view: consentView(screen.request, d.state().held, null, 'vi', screen.delivered), held: d.state().held, copy: W.vi, fieldList: (f: readonly string[]) => f.join(', '), documentName: () => 'Bằng', time: new Intl.DateTimeFormat('vi-VN'), clockOffsetMs: 0 }));
+        assert.ok(html.includes(W.vi.maybeSentTitle) && html.includes(W.vi.problems.sentMaybeBefore), `${trigger}: the screen says it may have been sent and only the same can go again`);
+      }
+    }
+    assert.deepEqual(d.sdk.sent, [1], `${trigger}: one POST, never the broad option`);
+    assert.ok(!d.events.some((event) => event.type === 'presentationDeclined'), `${trigger}: never "declined" after it may have arrived`);
+    // The same share can still go again.
+    d.sdk.control.answer = 'ok';
+    await runTrail(['open', 'share'], d);
+    assert.deepEqual([d.state().screen.name, d.sdk.sent], ['requestSent', [1, 1]], trigger);
+  }
+});
+
+test('M1: when the SDK no longer pins it (a lapsed pin), the wallet\'s own memory still never offers a fresh choice; sends stop at three', async () => {
+  const d = driver();
+  d.sdk.control.answer = 'NETWORK_ERROR';
+  await runTrail(DELIVER, d);
+  d.sdk.control.pinLapsed = true;
+  await runTrail(['remount', 'open'], d);
+  assert.deepEqual(d.state().screen, { name: 'requestFailed', problem: 'requestUsedUp', delivered: ['ho_ten', 'nganh'] });
+
+  const capped = driver();
+  capped.sdk.control.answer = 'VERIFIER_ERROR';
+  await runTrail([...DELIVER, 'open', 'share', 'open', 'share', 'open', 'choose0', 'share'], capped);
+  assert.deepEqual(capped.sdk.sent, [1, 1, 1]);
+  assert.equal(capped.state().screen.name, 'requestFailed', 'used up: REQUEST_INVALID at re-open');
+});
+
+test('M1: no sequence of page and wallet actions after a send that may have arrived leads to an ordinary choice for that request', async () => {
+  const all: readonly Action[] = ['open', 'home', 'choose0', 'choose1', 'share', 'stop', 'remount'];
+  for (const code of ['VERIFIER_ERROR', 'NETWORK_ERROR'] as const) {
+    const walk = async (prefix: Action[], depth: number): Promise<void> => {
+      if (depth === 0) {
+        const d = driver();
+        d.sdk.control.answer = code;
+        await runTrail([...DELIVER, ...prefix], d);
+        return;
+      }
+      for (const action of all) await walk([...prefix, action], depth - 1);
+    };
+    await walk([], 3);
+  }
+});
+
+test('M1: a failure before anything was sent (storage, key) locks nothing: the request reopens as an ordinary choice', async () => {
+  const d = driver();
+  d.sdk.control.answer = 'STORAGE_ERROR';
+  await runTrail(DELIVER, d);
+  assert.deepEqual([d.sdk.sent, d.sdk.pins.size], [[], 0]);
+  await runTrail(['home', 'open'], d);
+  const screen = d.state().screen;
+  assert.deepEqual(screen.name === 'requestConsent' && [screen.delivered, screen.problem, screen.optionIndex], [null, null, null]);
+  d.sdk.control.answer = 'ok';
+  await runTrail(['choose0', 'share'], d);
+  assert.deepEqual(d.sdk.sent, [0], 'any option can still be chosen');
 });

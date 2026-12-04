@@ -143,6 +143,11 @@ export const WALLET_PROBLEMS = [
   'requestClosed',
   /** After a 'verifierCouldNotCheck' send: the request cannot be sent again (used up, expired, closed or lost); what was sent stays sent. */
   'requestUsedUp',
+  /**
+   * The request opened again after a send that may have reached the verifier (it answered with an error, or the
+   * connection dropped): locked to that same share, like 'verifierCouldNotCheck', but nobody said it arrived.
+   */
+  'sentMaybeBefore',
   'other',
 ] as const;
 export type WalletProblem = typeof WALLET_PROBLEMS[number];
@@ -278,6 +283,8 @@ export interface DeliveredShare {
   credentialId: string;
   claimSetIndex: number;
   fields: string[];
+  /** It may have reached the verifier (an error answer, a dropped connection), rather than "received, not checked". */
+  maybeSent?: true;
 }
 
 /** The SDK's pin of a resolved request as the share it fixes (null when the pinned option is not among the matches). */
@@ -383,7 +390,7 @@ export const walletReducer = (state: WalletScreen, event: WalletEvent): WalletSc
     case 'requestResolved':
       // Opened again after a share reached the verifier: the same locked screen as after its first answer.
       return state.name === 'requestChecking'
-        ? { name: 'requestConsent', request: event.request, optionIndex: null, busy: false, problem: event.delivered ? 'verifierCouldNotCheck' : null, delivered: event.delivered ?? null }
+        ? { name: 'requestConsent', request: event.request, optionIndex: null, busy: false, problem: event.delivered ? (event.delivered.maybeSent ? 'sentMaybeBefore' : 'verifierCouldNotCheck') : null, delivered: event.delivered ?? null }
         : state;
     case 'requestRefused':
       return state.name === 'requestChecking' ? { name: 'requestFailed', problem: requestProblemFor(event.code, 'resolve'), delivered: null } : state;
@@ -645,7 +652,9 @@ export const createWalletController = (
           // A request a share of which already reached the verifier never opens as a fresh choice again.
           const before = sentBefore.get(key) ?? null;
           if (result.ok) {
-            const pinned = pinnedShare(result.request);
+            const share = pinnedShare(result.request);
+            // The SDK's pin does not say which answer it followed: "may have been sent" unless this wallet saw "received, not checked".
+            const pinned = share && (before ? before.maybeSent : true) ? { ...share, maybeSent: true as const } : share;
             if (pinned) {
               sentBefore.set(key, pinned);
               dispatch({ type: 'requestResolved', request: result.request, delivered: pinned });
@@ -723,6 +732,9 @@ export const createWalletController = (
         // Received, not checked: remembered whatever the screen shows now.
         sentBefore.set(requestKey(item.text), attempt);
         onEvent({ type: 'presentationDelivered', itemId: item.id });
+      } else if (!screen.delivered && (result.code === 'VERIFIER_ERROR' || result.code === 'NETWORK_ERROR')) {
+        // The POST may have reached the verifier (the SDK pins the request to it too): only this same share may go again.
+        sentBefore.set(requestKey(item.text), { ...attempt, maybeSent: true });
       }
       if (op !== operation) {
         set({});

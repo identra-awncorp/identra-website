@@ -849,7 +849,7 @@ export function RequestConsent({
           </section>
           {!view.blocked && (
             <section aria-labelledby="demo-wallet-leaving" className="space-y-2">
-              <h4 id="demo-wallet-leaving" className="type-card-title-sm text-[#0F1E36]">{screen.delivered ? copy.deliveredTitle : view.selected ? copy.fieldsTitle : copy.requestedTitle}</h4>
+              <h4 id="demo-wallet-leaving" className="type-card-title-sm text-[#0F1E36]">{screen.delivered ? (screen.delivered.maybeSent ? copy.maybeSentTitle : copy.deliveredTitle) : view.selected ? copy.fieldsTitle : copy.requestedTitle}</h4>
               <dl className={`${card} divide-y divide-slate-100 py-1`} data-testid="wallet-fields">
                 {shownFields.map((field: string) => {
                   const value = claimText(details?.claims[field]);

@@ -99,6 +99,20 @@ test('employer: no name (null, absent, or one the rules refuse) is exactly the D
   for (const locale of LOCALES) assert.ok(textOf(employer(success(), locale)).includes(T[locale].issuerIdNote), locale);
 });
 
+test('a name the SDK\'s rule would change (spaces around it, another Unicode form) or refuse (direction marks) is not shown, not even tidied up: the identifier stands alone', () => {
+  const alone = employer(success());
+  const changed = [` ${NAME}`, `${NAME} `, `\u00a0${NAME}`, NAME.normalize('NFD')];
+  const refused = [`${NAME}\u202E`, `\u200F${NAME}`, `${NAME}\u2066x\u2069`];
+  assert.ok(changed.every((name) => name !== NAME), 'each differs from the clean name');
+  for (const bad of [...changed, ...refused]) {
+    const shown = JSON.stringify(bad);
+    assert.equal(certNetIssuerName(bad), null, shown);
+    assert.equal(employer(success({ issuerDisplayName: bad })), alone, `employer: ${shown}`);
+    assert.deepEqual(issuerView({ trustPath: 'did', issuerDid: DID, issuerDisplayName: bad, status: 'valid' }), { trustPath: 'did', did: DID }, `wallet: ${shown}`);
+  }
+  assert.equal(certNetIssuerName(NAME), NAME, 'the clean name itself still is');
+});
+
 test('employer: a failed result never shows a name, whatever it carries; an X.509 result never shows one', () => {
   const failures = [
     failure('issuer_trust', 'ISSUER_NOT_TRUSTED', { issuerDisplayName: NAME, issuerDid: DID }),

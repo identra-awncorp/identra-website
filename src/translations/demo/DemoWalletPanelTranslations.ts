@@ -105,6 +105,8 @@ export interface DemoWalletPanelCopy {
   decline: string;
   /** After "the verifier could not check right now": the screen is locked to what was sent. */
   deliveredTitle: string;
+  /** The locked screen after a send that may have reached them (no clear answer). */
+  maybeSentTitle: string;
   deliveredNote: string;
   shareAgain: string;
   stop: string;
@@ -229,6 +231,7 @@ const vi: DemoWalletPanelCopy = {
   sending: 'Đang ký và gửi…',
   decline: 'Từ chối',
   deliveredTitle: 'Đã gửi cho họ',
+  maybeSentTitle: 'Có thể đã gửi cho họ',
   deliveredNote: 'Ví chỉ gửi lại đúng giấy tờ này với đúng những thông tin trên. Nếu không muốn gửi lại, bấm Dừng; những gì đã gửi vẫn ở phía bên yêu cầu.',
   shareAgain: 'Gửi lại',
   stop: 'Dừng',
@@ -273,6 +276,7 @@ const vi: DemoWalletPanelCopy = {
     submitNetwork: 'Mất kết nối khi đang gửi, có thể bên yêu cầu chưa nhận được. Hãy tạo yêu cầu mới rồi gửi lại.',
     submitVerifierError: 'Bên yêu cầu không xác nhận đã nhận. Xem kết quả ở phía họ; nếu chưa có, hãy tạo yêu cầu mới.',
     verifierCouldNotCheck: 'Bên yêu cầu đã nhận giấy tờ nhưng lúc này chưa kiểm tra được, nên chưa có kết luận nào. Bạn không cần chọn lại: hãy đợi một lát rồi bấm Gửi lại.',
+    sentMaybeBefore: 'Lần trước, giấy tờ có thể đã tới bên yêu cầu này dù họ không xác nhận đã nhận. Để họ không nhận thêm thông tin nào khác, ví chỉ cho gửi lại đúng giấy tờ và đúng những thông tin đã gửi lúc đó.',
     requestClosed: 'Yêu cầu này đã được trả lời hoặc không còn dùng được. Hãy tạo yêu cầu mới.',
     requestUsedUp: 'Yêu cầu này đã hết lượt gửi hoặc không còn dùng được. Ví không lấy lại được những gì đã gửi. Nếu bên yêu cầu vẫn cần kiểm tra, họ cần tạo yêu cầu mới.',
     other: 'Ví thử chưa làm được việc này. Chưa có gì thay đổi; hãy thử lại.',
@@ -385,6 +389,7 @@ const en: DemoWalletPanelCopy = {
   sending: 'Signing and sending…',
   decline: 'Decline',
   deliveredTitle: 'Already sent to them',
+  maybeSentTitle: 'Possibly already sent to them',
   deliveredNote: 'The wallet only sends this same document with these same details again. If you do not want to send it again, press Stop; what was sent stays with them.',
   shareAgain: 'Send again',
   stop: 'Stop',
@@ -429,6 +434,7 @@ const en: DemoWalletPanelCopy = {
     submitNetwork: 'The connection dropped while sending; they may not have received it. Create a new request and send again.',
     submitVerifierError: 'They did not confirm receipt. Check their side; if there is no result, create a new request.',
     verifierCouldNotCheck: 'They received your document but could not check it right now, so nothing has been decided. You do not need to choose again: wait a moment, then press Send again.',
+    sentMaybeBefore: 'Last time, your document may have reached them even though they did not confirm it. So that they get nothing else, the wallet only lets you send the same document with the same details again.',
     requestClosed: 'This request was already answered or can no longer be used. Create a new one.',
     requestUsedUp: 'This request has used up its sends or can no longer be used. The wallet cannot take back what was sent. If they still need to check, they have to create a new request.',
     other: 'The trial wallet could not do this. Nothing changed; try again.',

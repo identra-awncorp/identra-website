@@ -277,8 +277,8 @@ function ReceiveSignedIn({
       {(offer.phase === 'expired' || offer.phase === 'error') && (
         <div className="space-y-3" data-testid={offer.phase === 'error' ? 'guided-offer-problem' : 'guided-offer-expired'} data-problem={offer.phase === 'error' ? offer.problem : undefined}>
           <Notice tone={offer.phase === 'expired' ? 'info' : 'warning'}>
-            <p className="font-semibold">{offer.phase === 'expired' ? portalCopy.expiredTitle : offer.problem === 'too_many_offers' ? portalCopy.offerLimitTitle : portalCopy.offerProblems[offer.problem]}</p>
-            {offer.phase === 'expired' && <p>{portalCopy.expiredBody}</p>}
+            <p className="font-semibold">{offer.phase === 'expired' ? (offer.locked ? portalCopy.lockedTitle : portalCopy.expiredTitle) : offer.problem === 'too_many_offers' ? portalCopy.offerLimitTitle : portalCopy.offerProblems[offer.problem]}</p>
+            {offer.phase === 'expired' && <p>{offer.locked ? portalCopy.lockedBody : portalCopy.expiredBody}</p>}
             {offer.phase === 'error' && offer.problem === 'too_many_offers' && <p>{portalCopy.offerProblems.too_many_offers}</p>}
             {retrySeconds > 0 && <p className="tabular-nums">{fill(portalCopy.retryIn, { time: formatCountdown(retrySeconds) })}</p>}
           </Notice>

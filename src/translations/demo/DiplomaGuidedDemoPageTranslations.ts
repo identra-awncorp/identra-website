@@ -159,7 +159,7 @@ const vi: DiplomaGuidedDemoPageCopy = {
       instructions: [
         'Giả sử điện thoại giữ bằng bị mất. Bấm “Thu hồi bằng này” ở phía trường rồi xác nhận.',
         'Bấm “Kiểm tra lại bằng này” ở phía nhà tuyển dụng, rồi “Mở yêu cầu trong ví thử”. Ví tự kiểm lại bằng và báo bằng đã bị thu hồi, trước khi gửi gì đi.',
-        'Nếu bạn vẫn gửi, nhà tuyển dụng từ chối: kết quả không đạt, đúng ở bước kiểm tra bằng còn hiệu lực.',
+        'Ví không gửi tấm bằng đã bị thu hồi. Nếu bạn bấm “Chia sẻ” trước khi ví kiểm xong, nhà tuyển dụng sẽ từ chối: kết quả không đạt, đúng ở bước kiểm tra bằng còn hiệu lực.',
       ],
     },
   },
@@ -357,7 +357,7 @@ const en: DiplomaGuidedDemoPageCopy = {
       instructions: [
         'Suppose the phone holding the diploma was lost. Press “Revoke this diploma” on the university\'s side and confirm.',
         'Press “Check this diploma again” on the employer\'s side, then “Open the request in the trial wallet”. The wallet checks the diploma again and warns that it was revoked, before anything is sent.',
-        'If you send it anyway, the employer refuses it: the result fails, exactly at the check that the diploma is still valid.',
+        'The wallet does not send a revoked diploma. If you press “Share” before the wallet has finished checking, the employer refuses it: the result fails, exactly at the check that the diploma is still valid.',
       ],
     },
   },

@@ -265,12 +265,13 @@ test('LG-06: a yellow or red check offers "check again" in both steps; a pass do
 
 // ---- LG-11: step 3 says the wallet itself warns before anything is sent --------------------------------------------------
 
-test('LG-11: step 3 text: the wallet warns that the diploma was revoked before anything is sent; sent anyway, the employer refuses', () => {
+test('LG-11: step 3 text: the wallet warns that the diploma was revoked and does not send it; sent before its check ends, the employer refuses', () => {
   const vi = DIPLOMA_GUIDED_DEMO_PAGE_TRANSLATIONS.vi;
   const text = vi.steps.revoke.instructions.join(' ');
   assert.ok(text.includes('Ví tự kiểm lại bằng và báo bằng đã bị thu hồi, trước khi gửi gì đi.'));
-  assert.ok(text.includes('Nếu bạn vẫn gửi, nhà tuyển dụng từ chối'));
+  assert.ok(text.includes('Ví không gửi tấm bằng đã bị thu hồi.'));
+  assert.ok(text.includes('trước khi ví kiểm xong, nhà tuyển dụng sẽ từ chối'));
   assert.ok(!vi.revokedNote.includes('chưa biết'), 'the wallet is no longer said not to know');
   const en = DIPLOMA_GUIDED_DEMO_PAGE_TRANSLATIONS.en.steps.revoke.instructions.join(' ');
-  assert.ok(/warns that it was revoked, before anything is sent/.test(en) && /If you send it anyway, the employer refuses it/.test(en));
+  assert.ok(/warns that it was revoked, before anything is sent/.test(en) && /The wallet does not send a revoked diploma\. If you press “Share” before the wallet has finished checking, the employer refuses it/.test(en));
 });

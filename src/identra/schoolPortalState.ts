@@ -319,6 +319,33 @@ export const confirmReducer = <T>(state: ConfirmState<T>, event: ConfirmEvent<T>
   }
 };
 
+/** How often an open list rereads itself while its tab is visible. */
+export const AUTO_RELOAD_MS = 30_000;
+
+type VisibilitySource = Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'>;
+
+/**
+ * Keeps a list current while the person looks at it: `reload` runs when the tab becomes visible again and every
+ * 30 s while it is visible, never while `paused()` (a confirmation dialog is open). Returns the stop function.
+ */
+export const startAutoReload = (reload: () => void, paused: () => boolean, source: VisibilitySource = document): (() => void) => {
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const run = () => {
+    if (source.visibilityState === 'visible' && !paused()) reload();
+  };
+  const onChange = () => {
+    clearInterval(timer);
+    timer = source.visibilityState === 'visible' ? setInterval(run, AUTO_RELOAD_MS) : undefined;
+    run();
+  };
+  source.addEventListener('visibilitychange', onChange);
+  if (source.visibilityState === 'visible') timer = setInterval(run, AUTO_RELOAD_MS);
+  return () => {
+    clearInterval(timer);
+    source.removeEventListener('visibilitychange', onChange);
+  };
+};
+
 export type StatusAction = 'suspend' | 'restore' | 'revoke';
 
 export const STATUS_FOR_ACTION: Record<StatusAction, CredentialStatus> = {

@@ -5,7 +5,7 @@
 
 // Reducers of the sample university portal: sign-in, a student's offer, and the registrar's list.
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import type { CredentialOffer, IssuedCredential, SchoolPortalClient } from '../src/identra/schoolPortalClient';
 import { PortalApiError } from '../src/identra/schoolPortalClient';
 import { SCHOOL_PORTAL_PAGE_TRANSLATIONS } from '../src/translations/SchoolPortalPageTranslations';
@@ -25,6 +25,8 @@ import {
   shortCredentialId,
   signInAtSchool,
   signInProblemFor,
+  startAutoReload,
+  AUTO_RELOAD_MS,
   statusChangeProblemFor,
   credentialsReducer,
   OFFER_IDLE,
@@ -395,4 +397,42 @@ test('registrar list: copies of one student are told apart by the time and the l
   assert.equal(SCHOOL_PORTAL_PAGE_TRANSLATIONS.vi.columnIssued, 'Cấp lúc');
   assert.equal(SCHOOL_PORTAL_PAGE_TRANSLATIONS.vi.columnCode, 'Mã');
   assert.equal(SCHOOL_PORTAL_PAGE_TRANSLATIONS.en.columnCode, 'Code');
+});
+
+test('lists reread themselves when the tab is visible again and every 30 s while visible, never with a dialog open (LG-21)', () => {
+  mock.timers.enable({ apis: ['setInterval'] });
+  try {
+    const source = Object.assign(new EventTarget(), { visibilityState: 'visible' as DocumentVisibilityState });
+    let reloads = 0;
+    let dialogOpen = false;
+    const stop = startAutoReload(() => { reloads += 1; }, () => dialogOpen, source as unknown as Document);
+
+    mock.timers.tick(AUTO_RELOAD_MS - 1);
+    assert.equal(reloads, 0);
+    mock.timers.tick(1);
+    assert.equal(reloads, 1, 'every 30 s while visible');
+
+    dialogOpen = true;
+    mock.timers.tick(AUTO_RELOAD_MS);
+    assert.equal(reloads, 1, 'not while a confirmation dialog is open');
+    dialogOpen = false;
+
+    source.visibilityState = 'hidden';
+    source.dispatchEvent(new Event('visibilitychange'));
+    mock.timers.tick(AUTO_RELOAD_MS * 3);
+    assert.equal(reloads, 1, 'nothing while the tab is hidden');
+
+    source.visibilityState = 'visible';
+    source.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(reloads, 2, 'at once when the tab is visible again');
+    mock.timers.tick(AUTO_RELOAD_MS);
+    assert.equal(reloads, 3, 'and every 30 s from then on');
+
+    stop();
+    mock.timers.tick(AUTO_RELOAD_MS * 2);
+    source.dispatchEvent(new Event('visibilitychange'));
+    assert.equal(reloads, 3, 'stopped');
+  } finally {
+    mock.timers.reset();
+  }
 });

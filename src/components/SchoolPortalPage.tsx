@@ -41,6 +41,7 @@ import {
   loadProblemFor,
   schoolCopyFor,
   shortCredentialId,
+  startAutoReload,
   SIGNED_OUT,
   signInAtSchool,
   signInProblemFor,
@@ -313,6 +314,7 @@ const useCredentialList = ({ token, issuer }: Pick<PortalSession, 'token' | 'iss
   const portalClient = portalClientFor(issuer);
   const [state, dispatch] = useReducer(credentialsReducer, CREDENTIALS_LOADING);
   const controllerRef = useRef<AbortController | null>(null);
+  const extraPagesRef = useRef(false);
 
   /** `cursor` null: (re)load from the first page; otherwise append the page after it. */
   const loadPage = useCallback(async (cursor: string | null) => {
@@ -323,6 +325,7 @@ const useCredentialList = ({ token, issuer }: Pick<PortalSession, 'token' | 'iss
     try {
       const page = await portalClient.listCredentials(token, { signal: controller.signal, ...(cursor !== null && { cursor }) });
       if (controller.signal.aborted) return;
+      extraPagesRef.current = cursor !== null;
       dispatch(cursor === null
         ? { type: 'loaded', items: page.items, nextCursor: page.nextCursor, at: Date.now() }
         : { type: 'moreLoaded', items: page.items, nextCursor: page.nextCursor });
@@ -344,7 +347,13 @@ const useCredentialList = ({ token, issuer }: Pick<PortalSession, 'token' | 'iss
     return () => controllerRef.current?.abort();
   }, [load]);
 
-  return { state, dispatch, load, loadPage };
+  // A page of the list is reread when the tab is visible again and every 30 s while it is visible (the registrar may
+  // have changed a diploma). Not while a confirmation dialog is open, and not after "show more": a reload starts again
+  // from the first page and would take the extra rows away from the person reading them.
+  const pausedRef = useRef(false);
+  useEffect(() => startAutoReload(() => void load(), () => pausedRef.current || extraPagesRef.current), [load]);
+
+  return { state, dispatch, load, loadPage, autoReloadPausedRef: pausedRef };
 };
 
 function LoadProblemNotice({ problem, onRetry, copy }: { problem: LoadProblem; onRetry: () => void; copy: SchoolPortalPageCopy }) {
@@ -430,6 +439,8 @@ function StudentView({
     onSessionExpired,
     doneFocusId: 'school-portal-announcement',
   });
+
+  credentials.autoReloadPausedRef.current = isDialogOpen(revoke.state);
 
   useEffect(() => {
     focusById('school-portal-title');
@@ -733,7 +744,7 @@ function RegistrarView({
   onSessionExpired: () => void;
 }) {
   const format = useDateFormat(locale);
-  const { state, dispatch, load, loadPage } = useCredentialList(session, onSessionExpired);
+  const { state, dispatch, load, loadPage, autoReloadPausedRef } = useCredentialList(session, onSessionExpired);
   const change = useStatusChange<PendingChange>({
     idOf: ({ item }) => item.id,
     perform: ({ item, action }, signal) => portalClientFor(session.issuer).changeCredentialStatus(session.token, item.id, STATUS_FOR_ACTION[action], signal),
@@ -741,6 +752,7 @@ function RegistrarView({
     onSessionExpired,
     doneFocusId: 'school-portal-announcement',
   });
+  autoReloadPausedRef.current = isDialogOpen(change.state);
 
   useEffect(() => {
     focusById('school-portal-title');

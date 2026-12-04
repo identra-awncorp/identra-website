@@ -538,6 +538,9 @@ test('CertNet states map to their own text: saved, saved but not checked, CertNe
   // LG-12: a token step that got no answer may have been taken by the issuer; after the code was redeemed it is a plain network failure.
   assert.equal(acceptProblemFor({ ok: false, code: 'NETWORK_ERROR', retryable: true, codeRedeemed: false }), 'tokenNoAnswer');
   assert.equal(acceptProblemFor({ ok: false, code: 'NETWORK_ERROR', retryable: true, codeRedeemed: true }), 'network', 'Identra unreachable stays that');
+  // LG-02: CertNet asked again right before the PIN: the offer's own CertNet texts (nothing sent, the code not used).
+  assert.equal(acceptProblemFor({ ok: false, code: 'ISSUER_NOT_TRUSTED', retryable: false, codeRedeemed: false }), 'offerIssuerNotRecognised');
+  assert.equal(acceptProblemFor({ ok: false, code: 'TRUST_LIST_UNAVAILABLE', retryable: true, codeRedeemed: false }), 'offerCertnetUnavailable');
 
   const checking: WalletScreen = { name: 'offerChecking' };
   assert.deepEqual(walletReducer(checking, { type: 'offerRefused', code: 'OFFER_INVALID' }), { name: 'offerFailed', problem: 'offerInvalid' });

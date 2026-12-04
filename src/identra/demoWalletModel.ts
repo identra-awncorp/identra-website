@@ -206,6 +206,8 @@ export const acceptProblemFor = (result: AcceptFailure): WalletProblem => {
   if (checks.some((check) => check.id === 'did_resolution') && checks.some((check) => check.id === 'issuer_trust' && !check.ok && check.code === 'ISSUER_NOT_TRUSTED')) return 'issuerNotRecognised';
   // The token step got no answer: the issuer may have taken the code, so the next try can find it used (LG-12).
   if (result.code === 'NETWORK_ERROR' && !result.codeRedeemed) return 'tokenNoAnswer';
+  // CertNet asked again right before the PIN (LG-02): nothing was sent, the code is not used.
+  if (!result.codeRedeemed && (result.code === 'ISSUER_NOT_TRUSTED' || result.code === 'TRUST_LIST_UNAVAILABLE')) return resolveProblemFor(result.code);
   return offerProblemFor(result.code);
 };
 

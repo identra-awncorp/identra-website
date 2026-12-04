@@ -521,6 +521,22 @@ test('LG-15: a reopened dialog goes straight to the waiting state or the result 
   second.close();
 });
 
+test('LG-15: closing the dialog after its result was shown forgets the session; a reopened dialog starts afresh (the next visitor does not see it)', async () => {
+  const d = dialog();
+  d.follower.start();
+  await tick();
+  d.tell(codeId(1), 'verified', passedResult);
+  await tick();
+  assert.equal(d.log.state.phase, 'verified');
+  assert.ok(d.storage.items.has('identra-apply-session'), 'kept while the result is on screen (a reload shows it again)');
+  d.follower.close();
+  assert.equal(d.storage.items.has('identra-apply-session'), false);
+  const log = recorder();
+  createSessionFollower(d.client, INPUT, { dispatch: log.dispatch, storage: d.storage, intervalMs: 1 }).resume();
+  await tick();
+  assert.notEqual(log.state.phase, 'verified');
+});
+
 test('LG-15: «Tạo mã mới» forgets the remembered session; a gone or expired one is forgotten and the start screen stays', async () => {
   const d = dialog();
   d.follower.start();

@@ -286,7 +286,10 @@ export interface SessionFollower {
   start(): void;
   /** Picks up the session the tab remembers, when the server still keeps it (LG-15). */
   resume(): void;
-  /** The dialog closes or the page is left: stops polling; a code nobody scanned is cancelled, a scanned one is kept (LG-26). */
+  /**
+   * The dialog closes or the page is left: stops polling; a code nobody scanned is cancelled, a scanned one is kept (LG-26).
+   * After a final answer was shown, the stored session is forgotten too: a reopened dialog starts with a new code.
+   */
   close(): void;
 }
 
@@ -310,6 +313,8 @@ export const createSessionFollower = (
   const { dispatch, storage } = options;
   const now = options.now ?? Date.now;
   let runs: FollowedRun[] = [];
+  /** A final answer was put on screen: closing the dialog afterwards forgets it (the next visitor of this tab starts afresh). */
+  let answerShown = false;
 
   const end = (run: FollowedRun) => {
     run.controller.abort();
@@ -338,6 +343,7 @@ export const createSessionFollower = (
           for (const other of runs) if (other !== run) end(other);
           writeApplySession(storage, { id: event.session.id, expiresAt: event.session.expiresAt, qr: null });
           dispatch({ type: 'answer', session: event.session });
+          answerShown = true;
           return;
         }
         if (event.session.status === 'expired') {
@@ -362,6 +368,7 @@ export const createSessionFollower = (
   return {
     start() {
       clearApplySession(storage);
+      answerShown = false;
       follow();
     },
     resume() {
@@ -370,6 +377,7 @@ export const createSessionFollower = (
     },
     close() {
       for (const run of [...runs]) end(run);
+      if (answerShown) clearApplySession(storage);
     },
   };
 };

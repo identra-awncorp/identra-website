@@ -156,7 +156,7 @@ test('employer: ISSUER_NOT_TRUSTED on the CertNet path reads as "not recognised 
   for (const locale of LOCALES) {
     const text = textOf(employer(result, locale));
     assert.ok(text.includes(T[locale].reasons.CERTNET_ISSUER_NOT_TRUSTED), locale);
-    assert.ok(text.includes(T[locale].failedFinalHint), locale);
+    assert.ok(text.includes(T[locale].failedUntrustedHint), locale);
     assert.ok(!text.includes(T[locale].reasons.CERTNET_REGISTRY_UNAVAILABLE) && !text.includes(T[locale].uncheckedTitle), `${locale}: not "could not be checked"`);
   }
   assert.match(T.vi.reasons.CERTNET_ISSUER_NOT_TRUSTED, /không được công nhận.*loại bằng này/);

@@ -85,6 +85,12 @@ test('offer: polling problems flag reconnecting until the next answer; expiry en
   assert.deepEqual(offerReducer(active, { type: 'expiredLocally', offerId: 'o1' }), { phase: 'expired' });
   const expired = offerReducer(active, { type: 'expiredLocally', offerId: 'o1' });
   assert.equal(offerReducer(expired, { type: 'status', offerId: 'o1', status: 'issued' }), expired);
+  // LG-13: a locked code ends the offer with its own reason; a wallet cannot collect it afterwards.
+  const locked = offerReducer(active, { type: 'status', offerId: 'o1', status: 'locked' });
+  assert.deepEqual(locked, { phase: 'expired', locked: true });
+  assert.equal(offerReducer(locked, { type: 'status', offerId: 'o1', status: 'issued' }), locked);
+  assert.equal(offerReducer(active, { type: 'status', offerId: 'other', status: 'locked' }), active);
+  assert.equal(pendingOfferId(locked), null);
   assert.deepEqual(
     offerReducer(offerReducer(OFFER_IDLE, { type: 'create' }), { type: 'failed', problem: 'too_many_offers', retryAt: 5_000 }),
     { phase: 'error', problem: 'too_many_offers', retryAt: 5_000 },
@@ -362,5 +368,13 @@ for (const locale of ['vi', 'en'] as const) {
     assert.match(copy.reissueHint, vi ? /không tự thay bản cũ/ : /does not replace the old one/, 'every collection is a new copy');
     assert.match(copy.revokePoints[2] ?? '', vi ? /Chỉ bản này bị thu hồi/ : /Only this copy is revoked/);
     assert.match(copy.confirmBody.revoke, vi ? /sinh viên vẫn nhận được một bản mới/ : /student can still collect a new one/);
+  });
+}
+
+for (const locale of ['vi', 'en'] as const) {
+  test(`${locale}: a locked code says why and what to do (LG-13)`, () => {
+    const copy = SCHOOL_PORTAL_PAGE_TRANSLATIONS[locale];
+    assert.match(copy.lockedTitle, locale === 'vi' ? /Mã bị khóa vì đã nhập sai PIN quá 5 lần\./ : /locked.*more than 5 times/);
+    assert.match(copy.lockedBody, locale === 'vi' ? /ai đó đang dùng ảnh mã của bạn\. Hãy tạo mã mới\./ : /picture of your code\. Create a new code\./);
   });
 }

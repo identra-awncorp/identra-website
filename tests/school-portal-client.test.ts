@@ -154,6 +154,8 @@ test('malformed responses are rejected instead of trusted', async () => {
     await rejectsWith(client(() => json(body)).api.createOffer('t'), 'malformed');
   }
   await rejectsWith(client(() => json({ status: 'done' })).api.getOfferStatus('t', 'abc'), 'malformed');
+  // LG-13: five wrong PINs end the offer; the status is now `locked` and is accepted as such.
+  assert.equal(await client(() => json({ status: 'locked' })).api.getOfferStatus('t', 'abc'), 'locked');
 
   const row = { id: 'a', studentCode: 'SV1', studentName: 'A', issuedAt: '2026-01-01T00:00:00Z', status: 'valid', canRevoke: true };
   for (const body of [

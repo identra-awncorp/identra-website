@@ -12,7 +12,8 @@ import { SAMPLE_CERTNET_ISSUER, SAMPLE_ISSUER } from './config';
 
 export type PortalRole = 'student' | 'registrar';
 export type CredentialStatus = 'valid' | 'revoked' | 'suspended';
-export type OfferStatus = 'pending' | 'issued' | 'expired';
+/** `locked`: five wrong PINs ended the offer (someone with only the QR image may be guessing). */
+export type OfferStatus = 'pending' | 'issued' | 'expired' | 'locked';
 
 export interface StudentProfile {
   hoTen: string;
@@ -223,7 +224,7 @@ export const parseCredentialOffer = (raw: unknown, apiOrigin: string, issuer: st
 };
 
 export const parseOfferStatus = (raw: unknown): OfferStatus =>
-  asEnum(asObject(raw, 'body').status, ['pending', 'issued', 'expired'] as const, 'status');
+  asEnum(asObject(raw, 'body').status, ['pending', 'issued', 'expired', 'locked'] as const, 'status');
 
 /** A page holds at most 100 items (`limit` 1-100, vc-api.md section 5). */
 export const MAX_PAGE_SIZE = 100;

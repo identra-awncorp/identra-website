@@ -448,7 +448,7 @@ function StudentView({
       : offer.phase === 'issued'
         ? copy.issuedTitle
         : offer.phase === 'expired'
-          ? copy.expiredTitle
+          ? offer.locked ? `${copy.lockedTitle} ${copy.lockedBody}` : copy.expiredTitle
           : offer.phase === 'error'
             ? copy.offerProblems[offer.problem]
             : '';
@@ -584,7 +584,7 @@ function StudentView({
               )}
 
               {(offer.phase === 'expired' || offer.phase === 'error') && (
-                <div className="space-y-4" data-testid={offer.phase === 'error' ? 'portal-offer-problem' : 'portal-offer-expired'} data-problem={offer.phase === 'error' ? offer.problem : undefined}>
+                <div className="space-y-4" data-testid={offer.phase === 'error' ? 'portal-offer-problem' : offer.locked ? 'portal-offer-locked' : 'portal-offer-expired'} data-problem={offer.phase === 'error' ? offer.problem : undefined}>
                   <div className="flex items-start gap-3">
                     {offer.phase === 'expired'
                       ? <Clock aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-slate-600" />
@@ -592,10 +592,10 @@ function StudentView({
                     <div className="min-w-0">
                       <p className="type-card-title text-slate-900">
                         {offer.phase === 'expired'
-                          ? copy.expiredTitle
+                          ? offer.locked ? copy.lockedTitle : copy.expiredTitle
                           : offer.problem === 'too_many_offers' ? copy.offerLimitTitle : copy.offerProblems[offer.problem]}
                       </p>
-                      {offer.phase === 'expired' && <p className="type-body mt-1 text-slate-700">{copy.expiredBody}</p>}
+                      {offer.phase === 'expired' && <p className="type-body mt-1 text-slate-700">{offer.locked ? copy.lockedBody : copy.expiredBody}</p>}
                       {offer.phase === 'error' && offer.problem === 'too_many_offers' && (
                         <p className="type-body mt-1 text-slate-700">{copy.offerProblems.too_many_offers}</p>
                       )}

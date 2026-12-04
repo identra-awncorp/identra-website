@@ -116,7 +116,8 @@ export type OfferState =
   | { phase: 'creating' }
   | { phase: 'active'; offer: CredentialOffer; clockOffsetMs: number; reconnecting: boolean }
   | { phase: 'issued'; offer: CredentialOffer }
-  | { phase: 'expired' }
+  /** `locked`: the code ended because of five wrong PINs, not by time. */
+  | { phase: 'expired'; locked?: true }
   | { phase: 'error'; problem: OfferProblem; retryAt: number | null };
 
 export type OfferEvent =
@@ -150,6 +151,7 @@ export const offerReducer = (state: OfferState, event: OfferEvent): OfferState =
       if (state.phase !== 'active' || state.offer.offerId !== event.offerId) return state;
       if (event.status === 'issued') return { phase: 'issued', offer: state.offer };
       if (event.status === 'expired') return { phase: 'expired' };
+      if (event.status === 'locked') return { phase: 'expired', locked: true };
       return state.reconnecting ? { ...state, reconnecting: false } : state;
     case 'pollFailed':
       return state.phase === 'active' && state.offer.offerId === event.offerId ? { ...state, reconnecting: true } : state;

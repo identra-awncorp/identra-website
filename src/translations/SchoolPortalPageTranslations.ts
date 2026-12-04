@@ -69,6 +69,9 @@ export interface SchoolPortalPageCopy {
   issuedNotMine: string;
   expiredTitle: string;
   expiredBody: string;
+  /** The offer ended by five wrong PINs (OFFER `locked`): title and what it may mean. */
+  lockedTitle: string;
+  lockedBody: string;
   newOffer: string;
   anotherCode: string;
   anotherCodeHint: string;
@@ -200,6 +203,8 @@ const vi: SchoolPortalPageCopy = {
   issuedNotMine: 'Trong bản demo này, mã PIN hiện ngay cạnh mã QR, nên ai nhìn thấy cả hai đều nhận được bằng. Không phải bạn nhận? Hãy thu hồi bản này ở danh sách bên dưới.',
   expiredTitle: 'Mã nhận bằng đã hết hạn',
   expiredBody: 'Mỗi mã chỉ dùng được trong 10 phút. Tạo mã mới để thử lại.',
+  lockedTitle: 'Mã bị khóa vì đã nhập sai PIN quá 5 lần.',
+  lockedBody: 'Nếu không phải bạn nhập, có thể ai đó đang dùng ảnh mã của bạn. Hãy tạo mã mới.',
   newOffer: 'Tạo mã mới',
   anotherCode: 'Tạo mã khác',
   anotherCodeHint: 'Mã đang hiện sẽ ngừng dùng được.',
@@ -381,6 +386,8 @@ const en: SchoolPortalPageCopy = {
   issuedNotMine: 'In this demo the PIN is shown next to the QR code, so anyone who sees both can collect the diploma. Was it not you who collected it? Revoke this copy in the list below.',
   expiredTitle: 'This code has expired',
   expiredBody: 'Each code works for 10 minutes. Create a new one to try again.',
+  lockedTitle: 'The code is locked: the PIN was entered wrongly more than 5 times.',
+  lockedBody: 'If it was not you, someone may be using a picture of your code. Create a new code.',
   newOffer: 'New code',
   anotherCode: 'Get another code',
   anotherCodeHint: 'The code shown now will stop working.',

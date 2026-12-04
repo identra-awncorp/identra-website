@@ -76,6 +76,8 @@ export interface DiplomaGuidedDemoPageCopy {
   requestExpiredTitle: string;
   requestExpiredBody: string;
   newRequest: string;
+  /** After a result that is not a pass (or one that still passes after the revocation): a new request, the trial wallet stays. */
+  checkAgain: string;
   requestSentToWallet: string;
   /** Under the request while the employer holds a share it could not check yet. */
   requestDeliveredInWallet: string;
@@ -156,8 +158,8 @@ const vi: DiplomaGuidedDemoPageCopy = {
       summary: 'Bản bằng bị thu hồi thì lần kiểm tra sau bị từ chối.',
       instructions: [
         'Giả sử điện thoại giữ bằng bị mất. Bấm “Thu hồi bằng này” ở phía trường rồi xác nhận.',
-        'Bấm “Kiểm tra lại bằng này” ở phía nhà tuyển dụng, rồi “Mở yêu cầu trong ví thử” và “Chia sẻ” như ở bước 2.',
-        'Lần này kết quả không đạt, đúng ở bước kiểm tra bằng còn hiệu lực.',
+        'Bấm “Kiểm tra lại bằng này” ở phía nhà tuyển dụng, rồi “Mở yêu cầu trong ví thử”. Ví tự kiểm lại bằng và báo bằng đã bị thu hồi, trước khi gửi gì đi.',
+        'Nếu bạn vẫn gửi, nhà tuyển dụng từ chối: kết quả không đạt, đúng ở bước kiểm tra bằng còn hiệu lực.',
       ],
     },
   },
@@ -241,6 +243,7 @@ const vi: DiplomaGuidedDemoPageCopy = {
   requestExpiredTitle: 'Yêu cầu đã hết hạn',
   requestExpiredBody: 'Mỗi yêu cầu chỉ dùng được trong 5 phút. Tạo yêu cầu mới để thử lại.',
   newRequest: 'Tạo yêu cầu mới',
+  checkAgain: 'Kiểm tra lại',
   requestSentToWallet: 'Đã mở yêu cầu trong ví thử. Xem ví rồi bấm “Chia sẻ”.',
   requestDeliveredInWallet: 'Nhà tuyển dụng đã nhận bằng nhưng chưa kiểm tra được. Đợi một lát rồi bấm “Gửi lại” trong ví thử.',
   appliedNext: 'Tiếp: thu hồi và thử lại',
@@ -249,7 +252,7 @@ const vi: DiplomaGuidedDemoPageCopy = {
   schoolRevokeBody: 'Có hai lý do thu hồi: phòng đào tạo thu hồi một bằng cấp nhầm; hoặc bạn thu hồi bản bằng trên chiếc điện thoại bị mất, rồi nhận lại bản mới. Bản demo cho bạn tự làm cách thứ hai. Thu hồi bản này không xóa bằng cấp của bạn.',
   diplomaRow: 'Bằng cấp lúc {time} ngày {date}',
   noDiplomaListed: 'Trường không còn thấy bằng đã cấp trong lần đăng nhập này.',
-  revokedNote: 'Bản bằng này đã bị thu hồi. Ví thử chưa biết điều đó; giờ thử dùng nó thêm một lần.',
+  revokedNote: 'Bản bằng này đã bị thu hồi. Giờ thử dùng nó thêm một lần: khi bạn mở yêu cầu, ví thử tự kiểm lại và báo bằng đã bị thu hồi.',
   employerAgainTitle: 'Phía nhà tuyển dụng: kiểm tra lại',
   employerAgainBody: 'Nhà tuyển dụng tạo một yêu cầu mới và kiểm tra lại bằng như ở bước 2.',
   verifyAgain: 'Kiểm tra lại bằng này',
@@ -353,8 +356,8 @@ const en: DiplomaGuidedDemoPageCopy = {
       summary: 'A revoked copy is refused at the next check.',
       instructions: [
         'Suppose the phone holding the diploma was lost. Press “Revoke this diploma” on the university\'s side and confirm.',
-        'Press “Check this diploma again” on the employer\'s side, then “Open the request in the trial wallet” and “Share” as in step 2.',
-        'This time the result fails, exactly at the check that the diploma is still valid.',
+        'Press “Check this diploma again” on the employer\'s side, then “Open the request in the trial wallet”. The wallet checks the diploma again and warns that it was revoked, before anything is sent.',
+        'If you send it anyway, the employer refuses it: the result fails, exactly at the check that the diploma is still valid.',
       ],
     },
   },
@@ -438,6 +441,7 @@ const en: DiplomaGuidedDemoPageCopy = {
   requestExpiredTitle: 'The request has expired',
   requestExpiredBody: 'Each request can be used for 5 minutes. Create a new one to try again.',
   newRequest: 'Create a new request',
+  checkAgain: 'Check again',
   requestSentToWallet: 'The request is open in the trial wallet. Look at the wallet and press “Share”.',
   requestDeliveredInWallet: 'The employer received the diploma but could not check it yet. Wait a moment, then press “Send again” in the trial wallet.',
   appliedNext: 'Next: revoke and try again',
@@ -446,7 +450,7 @@ const en: DiplomaGuidedDemoPageCopy = {
   schoolRevokeBody: 'There are two reasons to revoke: the registrar revokes a diploma issued by mistake; or you revoke the copy on a lost phone and receive a new one. The demo lets you do the second. Revoking this copy does not cancel your degree.',
   diplomaRow: 'Diploma issued at {time} on {date}',
   noDiplomaListed: 'The university no longer lists the diploma issued in this session.',
-  revokedNote: 'This copy of the diploma has been revoked. The trial wallet does not know yet; now try to use it once more.',
+  revokedNote: 'This copy of the diploma has been revoked. Now try to use it once more: when you open the request, the trial wallet checks again and warns that it was revoked.',
   employerAgainTitle: 'The employer\'s side: check again',
   employerAgainBody: 'The employer creates a new request and checks the diploma again, as in step 2.',
   verifyAgain: 'Check this diploma again',

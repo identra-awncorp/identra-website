@@ -6,7 +6,7 @@
 import type { DiplomaGuidedDemoPageCopy } from '../translations/demo/DiplomaGuidedDemoPageTranslations';
 import { SCHOOL_PORTAL_SAMPLE_ACCOUNTS } from '../translations/SchoolPortalPageTranslations';
 import { CERTNET_ACCOUNT_PREFIX, SAMPLE_CERTNET_ISSUER, SAMPLE_ISSUER } from './config';
-import type { FailureReasonKey } from './verifierSession';
+import { firstFailure, toCheckRows, type FailureReasonKey, type VerifierStepState } from './verifierSession';
 
 // Progress of the guided diploma demo (/{locale}/demo/diploma): receive the diploma into the web trial
 // wallet, apply with it, revoke it and try again. Facts only (what has really happened on the server and
@@ -44,6 +44,16 @@ export const guidedCopyFor = (copy: DiplomaGuidedDemoPageCopy, run: GuidedRun): 
 /** "What just happened" after the receipt: only what the wallet established (valid, or saved but not checked yet). */
 export const happenedReceiveLines = (copy: DiplomaGuidedDemoPageCopy, state: Pick<GuidedState, 'receivedChecked'>): readonly string[] =>
   state.receivedChecked ? copy.happenedReceive : copy.happenedReceiveUnchecked;
+
+/**
+ * Whether the employer's side offers «Kiểm tra lại» (a new request; the trial wallet stays): after a check that did not
+ * pass, and after the revocation also when the check still passed. Not after the employer's refusal that ends the
+ * run (REVOKED) and not after a pass in step 2, which has its own «next» button (LG-06).
+ */
+export const offersRecheck = (variant: 'apply' | 'again', state: VerifierStepState): boolean =>
+  state.phase === 'failed'
+    ? !(variant === 'again' && firstFailure(toCheckRows(state.result))?.reasonKey === 'REVOKED')
+    : state.phase === 'verified' && variant === 'again';
 
 export const GUIDED_STEPS = ['receive', 'apply', 'revoke'] as const;
 export type GuidedStepId = typeof GUIDED_STEPS[number];
@@ -90,6 +100,8 @@ export type GuidedEvent =
   | { type: 'walletRefused'; status: 'revoked' | 'suspended' | 'invalid' }
   | { type: 'view'; position: GuidedPosition }
   | { type: 'notice'; notice: GuidedNotice }
+  /** The visitor started again (signed in): the notice about the earlier reload or lost session no longer applies (LG-34). */
+  | { type: 'clearNotice' }
   | { type: 'restart' };
 
 export const GUIDED_START: GuidedState = {
@@ -130,6 +142,8 @@ export const guidedReducer = (state: GuidedState, event: GuidedEvent): GuidedSta
       return GUIDED_START;
     case 'notice':
       return { ...state, notice: event.notice };
+    case 'clearNotice':
+      return state.notice === null ? state : { ...state, notice: null };
     case 'view':
       return canView(state, event.position) ? { ...state, viewing: event.position } : state;
     case 'received':

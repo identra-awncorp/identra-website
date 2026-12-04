@@ -32,6 +32,7 @@ import {
   guidedRunSearch,
   happenedReceiveLines,
   instructionsFor,
+  offersRecheck,
   stepStatus,
   type GuidedRun,
   type GuidedState,
@@ -338,6 +339,9 @@ function EmployerCheck({
     onClockOffsetRef.current = onClockOffset;
     onWaitingQrRef.current = onWaitingQr;
   });
+  // Declined in the wallet: the page's own channel with the trial wallet says so at once; the server (which the wallet also tells)
+  // answers `declined` a moment later. Either way it says nothing about a diploma (LG-14).
+  const showDeclined = declined || state.phase === 'declined';
   const now = useNow();
   const retryWait = state.phase === 'error' && state.retryAt !== null ? Math.max(0, Math.floor((state.retryAt - now) / 1000)) : 0;
 
@@ -389,9 +393,9 @@ function EmployerCheck({
   };
 
   return (
-    <div className="space-y-4" data-testid={`guided-${variant}`} data-phase={declined ? 'declined' : state.phase}>
+    <div className="space-y-4" data-testid={`guided-${variant}`} data-phase={showDeclined ? 'declined' : state.phase}>
       <p role="status" aria-live="polite" className="sr-only">
-        {declined ? copy.requestDeclinedTitle : state.phase === 'creating' ? dialogCopy.creating : state.phase === 'waiting' ? (state.status === 'request_retrieved' ? copy.requestSentToWallet : copy.requestReady) : ''}
+        {showDeclined ? copy.requestDeclinedTitle : state.phase === 'creating' ? dialogCopy.creating : state.phase === 'waiting' ? (state.status === 'request_retrieved' ? copy.requestSentToWallet : copy.requestReady) : ''}
       </p>
 
       {state.phase === 'idle' && (
@@ -405,7 +409,7 @@ function EmployerCheck({
         </p>
       )}
 
-      {declined && (
+      {showDeclined && (
         <div className="space-y-3" data-testid={testId(variant, 'declined')}>
           <Notice tone="info">
             <p className="font-semibold">{copy.requestDeclinedTitle}</p>
@@ -418,7 +422,7 @@ function EmployerCheck({
         </div>
       )}
 
-      {state.phase === 'waiting' && !declined && (
+      {state.phase === 'waiting' && !showDeclined && (
         <div className="space-y-4 rounded-2xl bg-slate-50 p-4 sm:p-5" data-testid={testId(variant, 'waiting')} data-status={state.status} data-delivered={delivered || undefined}>
           <p className="type-body flex items-center gap-2 text-slate-700">
             <Clock aria-hidden="true" className="h-4 w-4 text-slate-500" />
@@ -475,6 +479,13 @@ function EmployerCheck({
             <ApplyJobVerifierResult result={state.result} copy={dialogCopy} language={language} verifierName={state.verifierName} showFailureHint={false} />
           </div>
           {renderResult?.(state.result)}
+          {/* A check that did not pass (or, after the revocation, still passed) is tried again with a new request; the wallet stays (LG-06). */}
+          {offersRecheck(variant, state) && (
+            <button type="button" onClick={start} className={secondaryButton} data-testid={testId(variant, 'recheck')}>
+              <RefreshCw aria-hidden="true" className="h-4 w-4" />
+              {copy.checkAgain}
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -702,6 +713,7 @@ export default function DiplomaGuidedDemoPage() {
 
   const signInSample = async () => {
     if (signIn.submitting || signInWait > 0) return;
+    dispatch({ type: 'clearNotice' });
     signInController.current?.abort();
     const controller = new AbortController();
     signInController.current = controller;

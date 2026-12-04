@@ -20,10 +20,13 @@ import {
   guidedRunSearch,
   happenedReceiveLines,
   instructionsFor,
+  offersRecheck,
   stepStatus,
   type GuidedEvent,
   type GuidedState,
 } from '../src/identra/guidedDiplomaDemo';
+import type { SessionResult } from '@identra/sdk-client';
+import type { VerifierStepState } from '../src/identra/verifierSession';
 import { DEMO_WALLET_PANEL_TRANSLATIONS } from '../src/translations/demo/DemoWalletPanelTranslations';
 import { DIPLOMA_GUIDED_DEMO_PAGE_TRANSLATIONS } from '../src/translations/demo/DiplomaGuidedDemoPageTranslations';
 import { SCHOOL_PORTAL_PAGE_TRANSLATIONS } from '../src/translations/SchoolPortalPageTranslations';
@@ -217,4 +220,57 @@ test('while the employer holds a share it could not check yet, the instructions 
       assert.ok(copy.requestDeliveredInWallet.includes(`“${wallet.shareAgain}”`) && !copy.requestDeliveredInWallet.includes(`“${wallet.share}”`), locale);
     }
   }
+});
+
+// ---- LG-34: the notice about a reload or a lost session goes away when the visitor starts again ------------------------
+
+test('LG-34: signing in again clears the reload notice and keeps nothing else; restart clears it too', () => {
+  const reloaded = run({ type: 'notice', notice: 'reloaded' });
+  assert.equal(reloaded.notice, 'reloaded');
+  assert.equal(guidedReducer(reloaded, { type: 'clearNotice' }).notice, null);
+  assert.equal(guidedReducer(GUIDED_START, { type: 'clearNotice' }), GUIDED_START, 'nothing to clear: the same state');
+  const lost = run(...applied, { type: 'notice', notice: 'sessionLost' });
+  assert.deepEqual(guidedReducer(lost, { type: 'clearNotice' }), { ...lost, notice: null });
+  assert.equal(guidedReducer(reloaded, { type: 'restart' }).notice, null);
+});
+
+// ---- LG-06: «Kiểm tra lại» after a check that did not pass --------------------------------------------------------------
+
+const failedAt = (code: string): VerifierStepState => ({
+  phase: 'failed',
+  sessionId: 'sess_0123456789abcdef',
+  verifierName: 'x',
+  result: { ok: false, checks: [{ id: 'status', ok: false, code: code as never }], verifiedAt: '2026-12-04T10:00:00.000Z' } satisfies SessionResult,
+});
+const passed: VerifierStepState = {
+  phase: 'verified',
+  sessionId: 'sess_0123456789abcdef',
+  verifierName: 'x',
+  result: { ok: true, checks: [{ id: 'status', ok: true, code: null }], claims: { ho_ten: 'A' }, verifiedAt: '2026-12-04T10:00:00.000Z' },
+};
+
+test('LG-06: a yellow or red check offers "check again" in both steps; a pass does so only after the revocation', () => {
+  for (const variant of ['apply', 'again'] as const) {
+    assert.equal(offersRecheck(variant, failedAt('STATUS_UNAVAILABLE')), true, `${variant}: yellow`);
+    assert.equal(offersRecheck(variant, failedAt('SIGNATURE_INVALID')), true, `${variant}: red`);
+  }
+  assert.equal(offersRecheck('again', passed), true, 'still passes after the revocation');
+  assert.equal(offersRecheck('apply', passed), false, 'a pass in step 2 has its own next button');
+  assert.equal(offersRecheck('again', failedAt('REVOKED')), false, 'the refusal that ends the run');
+  for (const phase of ['idle', 'creating', 'expired'] as const) assert.equal(offersRecheck('apply', { phase } as VerifierStepState), false, phase);
+  const copy = DIPLOMA_GUIDED_DEMO_PAGE_TRANSLATIONS;
+  assert.equal(copy.vi.checkAgain, 'Kiểm tra lại');
+  assert.ok(copy.en.checkAgain.length > 3);
+});
+
+// ---- LG-11: step 3 says the wallet itself warns before anything is sent --------------------------------------------------
+
+test('LG-11: step 3 text: the wallet warns that the diploma was revoked before anything is sent; sent anyway, the employer refuses', () => {
+  const vi = DIPLOMA_GUIDED_DEMO_PAGE_TRANSLATIONS.vi;
+  const text = vi.steps.revoke.instructions.join(' ');
+  assert.ok(text.includes('Ví tự kiểm lại bằng và báo bằng đã bị thu hồi, trước khi gửi gì đi.'));
+  assert.ok(text.includes('Nếu bạn vẫn gửi, nhà tuyển dụng từ chối'));
+  assert.ok(!vi.revokedNote.includes('chưa biết'), 'the wallet is no longer said not to know');
+  const en = DIPLOMA_GUIDED_DEMO_PAGE_TRANSLATIONS.en.steps.revoke.instructions.join(' ');
+  assert.ok(/warns that it was revoked, before anything is sent/.test(en) && /If you send it anyway, the employer refuses it/.test(en));
 });

@@ -22,6 +22,7 @@ import {
   portalIssuerFor,
   replaceOffer,
   schoolCopyFor,
+  shortCredentialId,
   signInAtSchool,
   signInProblemFor,
   statusChangeProblemFor,
@@ -386,3 +387,12 @@ for (const locale of ['vi', 'en'] as const) {
     assert.doesNotMatch(text, /\b5\b|100/, 'no fixed network limit is promised');
   });
 }
+
+test('registrar list: copies of one student are told apart by the time and the last 6 characters of the id (LG-35)', () => {
+  assert.equal(shortCredentialId('cm9x2k4abcDEF123456'), '123456');
+  assert.equal(shortCredentialId('abc'), 'abc');
+  assert.notEqual(shortCredentialId('same-student-aaaaaa'), shortCredentialId('same-student-bbbbbb'));
+  assert.equal(SCHOOL_PORTAL_PAGE_TRANSLATIONS.vi.columnIssued, 'Cấp lúc');
+  assert.equal(SCHOOL_PORTAL_PAGE_TRANSLATIONS.vi.columnCode, 'Mã');
+  assert.equal(SCHOOL_PORTAL_PAGE_TRANSLATIONS.en.columnCode, 'Code');
+});

@@ -335,6 +335,9 @@ export const actionsFor = (status: CredentialStatus, canRevoke: boolean): Status
   return [];
 };
 
+/** Tells two copies of the same student's diploma apart in the registrar's list: the last 6 characters of the id. */
+export const shortCredentialId = (id: string): string => id.slice(-6);
+
 export const countByStatus = (items: IssuedCredential[]): Record<CredentialStatus, number> => items.reduce(
   (counts, item) => ({ ...counts, [item.status]: counts[item.status] + 1 }),
   { valid: 0, suspended: 0, revoked: 0 } as Record<CredentialStatus, number>,

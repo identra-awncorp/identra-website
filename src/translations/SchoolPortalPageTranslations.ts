@@ -117,6 +117,7 @@ export interface SchoolPortalPageCopy {
   loadMore: string;
   columnStudent: string;
   columnIssued: string;
+  columnCode: string;
   columnStatus: string;
   columnActions: string;
   registrarEmpty: string;
@@ -283,7 +284,8 @@ const vi: SchoolPortalPageCopy = {
   countsPartial: 'Trong {total} bằng mới nhất: {valid} còn hiệu lực · {suspended} tạm dừng · {revoked} đã thu hồi',
   loadMore: 'Xem thêm',
   columnStudent: 'Sinh viên',
-  columnIssued: 'Ngày cấp',
+  columnIssued: 'Cấp lúc',
+  columnCode: 'Mã',
   columnStatus: 'Trạng thái',
   columnActions: 'Thao tác',
   registrarEmpty: 'Chưa có bằng nào được cấp. Khi sinh viên nhận bằng vào ví, bằng sẽ hiện ở đây.',
@@ -467,7 +469,8 @@ const en: SchoolPortalPageCopy = {
   countsPartial: 'Of the {total} newest: {valid} valid · {suspended} suspended · {revoked} revoked',
   loadMore: 'Show more',
   columnStudent: 'Student',
-  columnIssued: 'Issued',
+  columnIssued: 'Issued at',
+  columnCode: 'Code',
   columnStatus: 'Status',
   columnActions: 'Actions',
   registrarEmpty: 'No diplomas issued yet. When a student receives one in their wallet, it appears here.',

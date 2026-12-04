@@ -40,6 +40,7 @@ import {
   credentialsReducer,
   loadProblemFor,
   schoolCopyFor,
+  shortCredentialId,
   SIGNED_OUT,
   signInAtSchool,
   signInProblemFor,
@@ -829,6 +830,7 @@ function RegistrarView({
               <thead>
                 <tr className="border-b border-slate-200 text-slate-600">
                   <th scope="col" className="py-3 pr-4 font-normal">{copy.columnStudent}</th>
+                  <th scope="col" className="px-4 py-3 font-normal">{copy.columnCode}</th>
                   <th scope="col" className="px-4 py-3 text-right font-normal">{copy.columnIssued}</th>
                   <th scope="col" className="px-4 py-3 font-normal">{copy.columnStatus}</th>
                   <th scope="col" className="py-3 pl-4 text-right font-normal">{copy.columnActions}</th>
@@ -841,7 +843,8 @@ function RegistrarView({
                       <p className={`font-semibold text-slate-900 ${apiText}`}><bdi>{item.studentName}</bdi></p>
                       <p className="font-mono text-xs text-slate-600"><bdi>{item.studentCode}</bdi></p>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3.5 text-right tabular-nums text-slate-700">{format.date(item.issuedAt)}</td>
+                    <td className="px-4 py-3.5 font-mono text-xs text-slate-600" data-testid="portal-registrar-code">{shortCredentialId(item.id)}</td>
+                    <td className="whitespace-nowrap px-4 py-3.5 text-right tabular-nums text-slate-700">{format.time(item.issuedAt)} {format.date(item.issuedAt)}</td>
                     <td className="px-4 py-3.5"><StatusPill status={item.status} copy={copy} /></td>
                     <td className="w-px whitespace-nowrap py-3.5 pl-4">{rowActions(item)}</td>
                   </tr>
@@ -858,7 +861,9 @@ function RegistrarView({
                       <p className="type-body-sm text-slate-600">
                         <span className="font-mono"><bdi>{item.studentCode}</bdi></span>
                         {' · '}
-                        {fill(copy.issuedOn, { date: format.date(item.issuedAt) })}
+                        {fill(copy.issuedAtTime, { time: format.time(item.issuedAt), date: format.date(item.issuedAt) })}
+                        {' · '}
+                        {copy.columnCode} <span className="font-mono">{shortCredentialId(item.id)}</span>
                       </p>
                     </div>
                     <StatusPill status={item.status} copy={copy} />

@@ -251,6 +251,14 @@ export default function Header({ onViewChange, currentView }: HeaderProps) {
     return langObj[key] || key;
   };
 
+  // The open mobile menu holds the scroll: the page behind it must not move.
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previous; };
+  }, [mobileMenuOpen]);
+
   useEffect(() => {
     return () => {
       if (unavailableNoticeTimerRef.current !== null) {
@@ -822,7 +830,7 @@ export default function Header({ onViewChange, currentView }: HeaderProps) {
         </a>
 
         {/* Desktop Navigation */}
-        <div className="hidden lg:flex items-center gap-1.5">
+        <div className="hidden lg:flex items-center gap-1.5 relative z-30">
           {NAVIGATION_ITEMS.map((item, index) => {
             const translatedLabel = tm(item.label);
             return (
@@ -831,6 +839,7 @@ export default function Header({ onViewChange, currentView }: HeaderProps) {
                   <div>
                     <button
                       onClick={() => handleDropdownToggle(item.label)}
+                      aria-expanded={activeDropdown === item.label}
                       className={`px-3.5 py-1.5 rounded-xl text-sm font-medium transition flex items-center gap-1 hover:bg-slate-50 ${
                         activeDropdown === item.label ? 'text-[#354CE1]' : 'text-slate-600 hover:text-slate-900'
                       }`}
@@ -941,6 +950,7 @@ export default function Header({ onViewChange, currentView }: HeaderProps) {
           <button
             onClick={() => setMobileMenuOpen(prev => !prev)}
             aria-label={mobileMenuOpen ? tm(HEADER_COPY_KEYS.closeMenu) : tm(HEADER_COPY_KEYS.openMenu)}
+            aria-expanded={mobileMenuOpen}
             className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-xl transition cursor-pointer"
           >
             {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -1316,7 +1326,7 @@ export default function Header({ onViewChange, currentView }: HeaderProps) {
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3 block">
                   {tm(HEADER_COPY_KEYS.platform)}
                 </span>
-                <div className="grid grid-cols-1 gap-1 overflow-y-auto max-h-[400px] pr-2 scrollbar-none">
+                <div className="grid grid-cols-1 gap-1 pr-2 scrollbar-none">
                   {PLATFORM_ITEMS.map((p, idx) => {
                     const IconComponent = ICON_MAP[p.icon] || ShieldCheck;
                     return (
@@ -1348,7 +1358,7 @@ export default function Header({ onViewChange, currentView }: HeaderProps) {
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3 block">
                   {tm(HEADER_COPY_KEYS.verifications)}
                 </span>
-                <div className="grid grid-cols-1 gap-1 overflow-y-auto max-h-[400px] pr-2 scrollbar-none">
+                <div className="grid grid-cols-1 gap-1 pr-2 scrollbar-none">
                   {VERIFICATION_ITEMS.map((v, idx) => {
                     const IconComponent = ICON_MAP[v.icon] || ShieldCheck;
                     return (
@@ -1375,7 +1385,7 @@ export default function Header({ onViewChange, currentView }: HeaderProps) {
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3 block">
                   {tm(HEADER_COPY_KEYS.riskScreeningReports)}
                 </span>
-                <div className="grid grid-cols-1 gap-1 overflow-y-auto max-h-[400px] scrollbar-none">
+                <div className="grid grid-cols-1 gap-1 scrollbar-none">
                   {RISK_ITEMS.map((r, idx) => {
                     const IconComponent = ICON_MAP[r.icon] || ShieldCheck;
                     return (
@@ -1443,7 +1453,7 @@ export default function Header({ onViewChange, currentView }: HeaderProps) {
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3 block">
                   {tm(HEADER_COPY_KEYS.useCases)}
                 </span>
-                <div className="grid grid-cols-1 gap-1 overflow-y-auto max-h-[400px] pr-2 scrollbar-none">
+                <div className="grid grid-cols-1 gap-1 pr-2 scrollbar-none">
                   {SOLUTIONS_USE_CASES.map((u, idx) => {
                     const IconComponent = ICON_MAP[u.icon] || ShieldCheck;
                     return (
@@ -1470,7 +1480,7 @@ export default function Header({ onViewChange, currentView }: HeaderProps) {
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3 block">
                   {tm(HEADER_COPY_KEYS.industries)}
                 </span>
-                <div className="grid grid-cols-1 gap-1 overflow-y-auto max-h-[400px] pr-2 scrollbar-none">
+                <div className="grid grid-cols-1 gap-1 pr-2 scrollbar-none">
                   {SOLUTIONS_INDUSTRIES.map((i, idx) => {
                     const IconComponent = ICON_MAP[i.icon] || ShieldCheck;
                     return (
@@ -1525,7 +1535,7 @@ export default function Header({ onViewChange, currentView }: HeaderProps) {
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3 block">
                   {tm(HEADER_COPY_KEYS.businessGoals)}
                 </span>
-                <div className="grid grid-cols-1 gap-1 overflow-y-auto max-h-[400px]">
+                <div className="grid grid-cols-1 gap-1">
                   {SOLUTIONS_GOALS.map((g, idx) => {
                     const IconComponent = ICON_MAP[g.icon] || ShieldCheck;
                     return (
@@ -1605,7 +1615,7 @@ export default function Header({ onViewChange, currentView }: HeaderProps) {
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3 block">
                   {tm(HEADER_COPY_KEYS.learning)}
                 </span>
-                <div className="grid grid-cols-1 gap-1 overflow-y-auto max-h-[400px] pr-2 scrollbar-none">
+                <div className="grid grid-cols-1 gap-1 pr-2 scrollbar-none">
                   {COMPANY_LEARNING_ITEMS.map((item, idx) => {
                     const IconComponent = ICON_MAP[item.icon] || BookOpen;
                     return (
@@ -1635,7 +1645,7 @@ export default function Header({ onViewChange, currentView }: HeaderProps) {
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3 block">
                   {tm(HEADER_COPY_KEYS.aboutIdentra)}
                 </span>
-                <div className="grid grid-cols-1 gap-1 overflow-y-auto max-h-[400px] pr-2 scrollbar-none">
+                <div className="grid grid-cols-1 gap-1 pr-2 scrollbar-none">
                   {COMPANY_MENU_ITEMS.map((item, idx) => {
                     const IconComponent = ICON_MAP[item.icon] || Users;
                     return (
@@ -1662,7 +1672,7 @@ export default function Header({ onViewChange, currentView }: HeaderProps) {
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3 block">
                   {tm(HEADER_COPY_KEYS.developers)}
                 </span>
-                <div className="grid grid-cols-1 gap-1 overflow-y-auto max-h-[400px]">
+                <div className="grid grid-cols-1 gap-1">
                   {COMPANY_DEVELOPERS_ITEMS.map((item, idx) => {
                     const IconComponent = ICON_MAP[item.icon] || FileCode;
                     return (

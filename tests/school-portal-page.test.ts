@@ -85,3 +85,16 @@ for (const locale of ['vi', 'en'] as const) {
     assert.ok(!/target="_blank"/.test(idle) && !idle.includes(copy.noAppNewTab), 'no live code: the ordinary in-page link');
   });
 }
+
+// UX-021 / UX-041 / UX-022
+test('the revoked notice does not call the issue time the revoke time; the registrar has its own header name', () => {
+  assert.equal(SCHOOL_PORTAL_PAGE_TRANSLATIONS.vi.revokedAnnouncement, 'Đã thu hồi bằng (cấp lúc {time}).');
+  assert.ok(SCHOOL_PORTAL_PAGE_TRANSLATIONS.en.revokedAnnouncement.includes('issued at {time}'));
+  assert.equal(SCHOOL_PORTAL_PAGE_TRANSLATIONS.vi.registrarPortalName, 'Cổng phòng đào tạo');
+  assert.equal(SCHOOL_PORTAL_PAGE_TRANSLATIONS.en.registrarPortalName, 'Registrar portal');
+  const source = readFileSync('src/components/SchoolPortalPage.tsx', 'utf8');
+  assert.match(source, /role === 'registrar' \? copy\.registrarPortalName : copy\.portalName/);
+  // The confirm dialog names the very diploma: student code, issue time and short id, not only the name.
+  const subtitle = source.slice(source.indexOf('subtitle={('), source.indexOf('body={(', source.indexOf('subtitle={(')));
+  assert.ok(subtitle.includes('studentCode') && subtitle.includes('copy.issuedAtTime') && subtitle.includes('shortCredentialId'));
+});

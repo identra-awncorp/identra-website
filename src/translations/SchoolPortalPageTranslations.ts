@@ -10,6 +10,8 @@ import type { LoadProblem, OfferProblem, SignInProblem, StatusAction, StatusChan
 export interface SchoolPortalPageCopy {
   universityName: string;
   portalName: string;
+  /** The header strip once the registrar is signed in (UX-041). */
+  registrarPortalName: string;
   crestLabel: string;
   /** The CertNet sample school's own name and crest label, on its own portal (shown only in a build with CertNet). */
   certnetUniversityName: string;
@@ -137,6 +139,7 @@ export interface SchoolPortalPageCopy {
 const vi: SchoolPortalPageCopy = {
   universityName: 'Trường Đại học Mẫu (DEMO)',
   portalName: 'Cổng thông tin sinh viên',
+  registrarPortalName: 'Cổng phòng đào tạo',
   crestLabel: 'Biểu trưng Trường Đại học Mẫu',
   certnetUniversityName: 'Trường Mẫu CertNet (DEMO)',
   certnetCrestLabel: 'Biểu trưng Trường Mẫu CertNet',
@@ -263,7 +266,7 @@ const vi: SchoolPortalPageCopy = {
     no_answer: 'Không nhận được câu trả lời rõ ràng từ máy chủ Identra, nên chưa biết bằng đã bị thu hồi hay chưa. Bấm thử lại: nếu bằng đã bị thu hồi, trang sẽ báo ngay.',
     unavailable: 'Máy chủ Identra đang bận nên chưa thu hồi được. Bằng vẫn còn hiệu lực.',
   },
-  revokedAnnouncement: 'Đã thu hồi bằng cấp lúc {time}.',
+  revokedAnnouncement: 'Đã thu hồi bằng (cấp lúc {time}).',
   revokedHint: 'Lần kiểm tra tiếp theo ở trang Nhà tuyển dụng mẫu sẽ từ chối bằng này.',
   revokedTry: 'Thử ứng tuyển với bằng này',
   loadProblems: {
@@ -322,6 +325,7 @@ const vi: SchoolPortalPageCopy = {
 const en: SchoolPortalPageCopy = {
   universityName: 'Sample University (DEMO)',
   portalName: 'Student portal',
+  registrarPortalName: 'Registrar portal',
   crestLabel: 'Sample University crest',
   certnetUniversityName: 'Sample University on CertNet (DEMO)',
   certnetCrestLabel: 'Sample University on CertNet crest',

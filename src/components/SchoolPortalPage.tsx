@@ -893,7 +893,13 @@ function RegistrarView({
       {isDialogOpen(change.state) && (
         <ConfirmDialog
           title={fillNodes(copy.confirmTitle[change.state.target.action], { name: <bdi>{change.state.target.item.studentName}</bdi> })}
-          subtitle={<span className="font-mono"><bdi>{change.state.target.item.studentCode}</bdi></span>}
+          subtitle={(
+            <>
+              <span className="font-mono"><bdi>{change.state.target.item.studentCode}</bdi></span>
+              {' · '}{fill(copy.issuedAtTime, { time: format.time(change.state.target.item.issuedAt), date: format.date(change.state.target.item.issuedAt) })}
+              {' · '}{copy.columnCode} <span className="font-mono">{shortCredentialId(change.state.target.item.id)}</span>
+            </>
+          )}
           body={(
             <p className={`type-body ${change.state.target.action === 'revoke' ? 'rounded-2xl bg-rose-50 px-4 py-3 text-rose-900' : 'text-slate-700'}`}>
               {copy.confirmBody[change.state.target.action]}
@@ -984,7 +990,7 @@ export default function SchoolPortalPage() {
             <UniversityCrest label={copy.crestLabel} />
             <div className="min-w-0">
               <p className="type-card-title text-[#0F1E36]">{copy.universityName}</p>
-              <p className="type-body text-slate-600">{copy.portalName}</p>
+              <p className="type-body text-slate-600">{auth.status === 'signedIn' && auth.session.role === 'registrar' ? copy.registrarPortalName : copy.portalName}</p>
             </div>
           </div>
           {auth.status === 'signedIn' && (

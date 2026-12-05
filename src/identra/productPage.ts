@@ -222,13 +222,14 @@ export const toProductPageModel = (view: ProductView, eventsHttpStatus: number |
   };
 };
 
-/** A clock difference in the largest sensible unit: minutes under 90, hours under 36, otherwise days. */
-export const clockDifference = (seconds: number): { value: number; unit: 'minute' | 'hour' | 'day' } => {
+/** A clock difference in the largest sensible unit: minutes under 90, hours under 36, days under a year, otherwise years. */
+export const clockDifference = (seconds: number): { value: number; unit: 'minute' | 'hour' | 'day' | 'year' } => {
   const minutes = Math.abs(seconds) / 60;
   if (minutes < 90) return { value: Math.max(1, Math.round(minutes)), unit: 'minute' };
   const hours = minutes / 60;
   if (hours < 36) return { value: Math.round(hours), unit: 'hour' };
-  return { value: Math.round(hours / 24), unit: 'day' };
+  const days = Math.round(hours / 24);
+  return days < 365 ? { value: days, unit: 'day' } : { value: Math.round(days / 365), unit: 'year' };
 };
 
 /** vi or en for this standalone page: an explicit saved choice first, then the browser's language. */

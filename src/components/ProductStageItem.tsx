@@ -120,6 +120,7 @@ export default function ProductStageItem({ row, copy, locale, isLast, quietUnche
             <summary className={`type-control inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full text-[#2539BE] ${focusRing}`}>
               <span aria-hidden="true" className="transition-transform group-open:rotate-90">›</span>
               {copy.checksToggle}
+              <span className="sr-only">{`: ${title}`}</span>
             </summary>
             <CheckList row={row} copy={copy} />
           </details>

@@ -27,6 +27,8 @@ export interface ProductPageCopy {
   listJoiner: string;
   failedTitle: string;
   failedAtStage: string;
+  /** Under a red result: what to do instead (UX-009). Neutral: no claim about the product itself. */
+  failedAdvice: string;
   listUnreadable: string;
   listTooLarge: string;
   uncheckedTitle: string;
@@ -102,6 +104,7 @@ const vi: ProductPageCopy = {
   listJoiner: ' và ',
   failedTitle: 'Hồ sơ này có vấn đề',
   failedAtStage: 'Ở công đoạn {stage}: {reason}',
+  failedAdvice: 'Đừng dựa vào hồ sơ này khi quyết định mua; hãy hỏi nơi bán hoặc nhà sản xuất.',
   listUnreadable: 'Máy chủ trả về hồ sơ không đọc được, nên trang không kiểm tra được bước nào.',
   listTooLarge: 'Máy chủ trả về hồ sơ có hơn 20 bước hoặc dung lượng quá lớn, nên trang không kiểm tra.',
   uncheckedTitle: 'Chưa kiểm tra xong',
@@ -199,7 +202,7 @@ const vi: ProductPageCopy = {
   invalidTitle: 'Mã không hợp lệ',
   invalidBody: 'Đường dẫn này không phải mã sản phẩm hợp lệ. Hãy quét lại mã QR trên sản phẩm.',
   notFoundTitle: 'Không tìm thấy sản phẩm',
-  notFoundBody: 'Chưa có hồ sơ nào cho mã này. Hãy kiểm tra lại mã trên sản phẩm.',
+  notFoundBody: 'Chưa có hồ sơ nào cho mã này. Hãy kiểm tra lại mã trên sản phẩm; nếu mã đúng, hãy hỏi nơi bán hoặc nhà sản xuất.',
   networkTitle: 'Không kết nối được máy chủ Identra',
   networkBody: 'Kiểm tra kết nối mạng rồi thử lại.',
   serverTitle: 'Chưa lấy được hồ sơ sản phẩm',
@@ -234,6 +237,7 @@ const en: ProductPageCopy = {
   listJoiner: ' and ',
   failedTitle: 'Something is wrong with this record',
   failedAtStage: 'At {stage}: {reason}',
+  failedAdvice: 'Do not rely on this record when deciding to buy; ask the seller or the manufacturer.',
   listUnreadable: 'The server sent a record that cannot be read, so the page could not check any step.',
   listTooLarge: 'The server sent a record with more than 20 steps or of excessive size, so the page did not check it.',
   uncheckedTitle: 'The check could not finish',
@@ -331,7 +335,7 @@ const en: ProductPageCopy = {
   invalidTitle: 'Invalid code',
   invalidBody: 'This link is not a valid product code. Scan the QR code on the product again.',
   notFoundTitle: 'Product not found',
-  notFoundBody: 'There is no record for this code yet. Check the code on the product.',
+  notFoundBody: 'There is no record for this code yet. Check the code on the product; if it is right, ask the seller or the manufacturer.',
   networkTitle: 'Cannot reach the Identra server',
   networkBody: 'Check your connection and try again.',
   serverTitle: 'The product record could not be fetched',

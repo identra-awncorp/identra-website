@@ -348,6 +348,9 @@ test('clock differences read in human units', () => {
   assert.deepEqual(clockDifference(3 * 3600), { value: 3, unit: 'hour' });
   assert.deepEqual(clockDifference(89 * 60), { value: 89, unit: 'minute' });
   assert.deepEqual(clockDifference(40 * 3600), { value: 2, unit: 'day' });
+  assert.deepEqual(clockDifference(364 * 86_400), { value: 364, unit: 'day' });
+  assert.deepEqual(clockDifference(5 * 365 * 86_400), { value: 5, unit: 'year' }, 'UX-034: not "1.825 days"');
+  assert.deepEqual(clockDifference(-400 * 86_400), { value: 1, unit: 'year' });
 });
 
 test('not found, invalid code, network error, server error (500/429) and unreadable answers: their own states', async () => {
@@ -401,8 +404,9 @@ test('L4 a recheck keeps its button in place, marked busy, while the previous re
   assert.match(renderPage(model), /<h1 tabindex="-1"/, 'the verdict heading can take focus when the result arrives');
 });
 
-test('L5 the language buttons are 44 px high; L2 the print button sits on its own row', () => {
-  const html = renderPage({ kind: 'not_found', gtin: GTIN, serial: 'SN-2026-000001', verifiedAt: new Date(fixture.now).toISOString() });
+test('L5 the language buttons are 44 px high; L2 the print button sits on its own row', async () => {
+  // The label only shows for a green or in-progress record (UX-010), so render a verified one.
+  const html = renderPage(checked((await verify('SN-2026-000001')).model));
   assert.equal((html.match(/aria-pressed="(true|false)"[^>]*class="[^"]*\bmin-h-11\b/g) ?? []).length, 2);
   assert.match(html, /<div class="mt-4 print:hidden"><button type="button" class="[^"]*whitespace-nowrap[^"]*">In nhãn<\/button><\/div>/);
 });
@@ -538,4 +542,34 @@ test('L9 the product build\'s no-eval scan allows only the four known unreachabl
   for (const bad of ['eval("1")', 'new Function("return this")()', '(0,eval)(code)', 'const F=Function;new F(code)', 'Function("x")']) {
     assert.equal(unknownEvalSites(`a();${bad};b()`).length, 1, bad);
   }
+});
+
+test('UX-009 a red result and a code with no record say what to do next, neutrally', async () => {
+  const red = renderPage(checked((await verify('SN-REVOKED')).model));
+  assert.ok(red.includes(vi.failedAdvice) && renderPage(checked((await verify('SN-REVOKED')).model), { locale: 'en' }).includes(en.failedAdvice));
+  const notFound = renderPage((await verify('SN-UNKNOWN')).model);
+  for (const text of [vi.failedAdvice, vi.notFoundBody, en.failedAdvice, en.notFoundBody]) {
+    assert.ok(!/hàng giả|counterfeit|fake/i.test(text), text);
+  }
+  assert.ok(/nơi bán/.test(vi.notFoundBody) && /seller/.test(en.notFoundBody) && notFound.includes('nơi bán'));
+  assert.ok(!renderPage(checked((await verify('SN-2026-000001')).model)).includes('product-failed-advice'), 'green: no advice');
+});
+
+test('UX-010 the sample QR label only appears for a green or in-progress record', async () => {
+  const label = (model: ProductPageModel) => renderPage(model).includes('id="product-label"');
+  assert.equal(label(checked((await verify('SN-2026-000001')).model)), true);
+  assert.equal(label(checked((await verify('SN-REVOKED')).model)), false);
+  assert.equal(label((await verify('SN-UNKNOWN')).model), false);
+});
+
+test('UX-034 "checked at" carries the date; UX-035 the three check toggles have different names', async () => {
+  const model = checked((await verify('SN-2026-000001')).model);
+  const html = renderPage(model);
+  assert.match(decode(html), /Kiểm tra lúc[^<]*\d{2}\/\d{2}\/\d{4}/);
+  assert.match(decode(renderPage(model, { locale: 'en' })), /Checked at[^<]*\d{2} [A-Z][a-z]{2} \d{4}/);
+  assert.ok(!html.includes('text-white/85'), 'full white on the green panel');
+  const names = [...html.matchAll(/<summary[^>]*>([\s\S]*?)<\/summary>/g)].map((m) => decode(m[1]!.replace(/<[^>]*>/g, '')));
+  assert.equal(names.length, 3);
+  assert.equal(new Set(names).size, 3, names.join(' | '));
+  assert.ok(names.every((name) => name.includes(vi.checksToggle + ': ')));
 });

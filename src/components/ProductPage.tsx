@@ -190,7 +190,7 @@ export function ProductPageView({ locale, onLocaleChange, product, phase, model,
   const retryFirst = isRetryable(model);
   const onDark = verdict.tone === 'positive' || verdict.tone === 'negative';
   const verifiedAtText = model && model.kind === 'checked'
-    ? new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date(model.verifiedAt))
+    ? new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', day: '2-digit', month: locale === 'vi' ? '2-digit' : 'short', year: 'numeric' }).format(new Date(model.verifiedAt))
     : null;
   const showTimeline = busy ? product !== null : checked !== null && checked.listProblem === null;
   const showDevicePanel = checked !== null && checked.anyEventVerified;
@@ -234,6 +234,7 @@ export function ProductPageView({ locale, onLocaleChange, product, phase, model,
             <div className="min-w-0 flex-1 space-y-2">
               <h1 ref={headingRef} tabIndex={-1} className={`${verdict.tone === 'positive' || verdict.tone === 'negative' || verdict.tone === 'progress' ? 'type-section-title-compact' : 'type-featured-title'} outline-none`}>{verdict.title}</h1>
               <p className={verdict.tone === 'plain' || verdict.tone === 'neutral' ? 'type-body' : 'type-lead'}>{verdict.body}</p>
+              {verdict.tone === 'negative' && <p className="type-body" data-testid="product-failed-advice">{copy.failedAdvice}</p>}
               {/* One button, always in this place while a result exists: a recheck keeps it (busy) and its focus. */}
               {showActions && (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2">
@@ -246,7 +247,7 @@ export function ProductPageView({ locale, onLocaleChange, product, phase, model,
                     <RefreshCw aria-hidden="true" className={`h-4 w-4 ${busy ? 'motion-safe:animate-spin' : ''}`} />
                     {busy ? copy.busy : model?.kind === 'checked' ? copy.recheck : copy.retry}
                   </button>
-                  {verifiedAtText && !busy && <p className={`type-body-sm ${onDark ? 'text-white/85' : 'text-slate-600'}`}>{fill(copy.checkedAt, { time: verifiedAtText })}</p>}
+                  {verifiedAtText && !busy && <p className={`type-body-sm ${onDark ? 'text-white' : 'text-slate-600'}`}>{fill(copy.checkedAt, { time: verifiedAtText })}</p>}
                 </div>
               )}
             </div>
@@ -345,7 +346,7 @@ export function ProductPageView({ locale, onLocaleChange, product, phase, model,
           <p data-device="note" className="type-body px-1 text-slate-600 print:hidden">{copy.deviceNote}</p>
         )}
 
-        {isSample && phase === 'done' && product && (
+        {isSample && showLimits && product && (
           <section aria-labelledby="product-label" className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 print:border-0 print:p-0">
             <div className="print:hidden">
               <h2 id="product-label" className="type-card-title text-[#0F1E36]">{copy.labelTitle}</h2>

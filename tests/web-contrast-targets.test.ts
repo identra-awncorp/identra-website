@@ -43,3 +43,10 @@ test('guided demo: the not-yet step strip is not faded, apiText has no break-wor
   assert.doesNotMatch(diploma, /opacity-70/);
   assert.match(diploma, /^const apiText = '\[overflow-wrap:anywhere\]';$/m);
 });
+
+test('UX-005: the apply-job page writes success text in emerald-700 (emerald-600 is 3.8:1 on white), and its three status cells keep their values on one line', () => {
+  const src = readFileSync(new URL('../src/components/demo/ApplyJobDemoPage.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /text-emerald-600/);
+  const strip = src.slice(src.indexOf('Dynamic Risk Engine Header metrics'), src.indexOf('Dynamic Risk Engine Header metrics') + 1600);
+  assert.equal((strip.match(/flex flex-col justify-between/g) ?? []).length, 3);
+});

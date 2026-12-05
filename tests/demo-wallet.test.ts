@@ -739,3 +739,15 @@ test('LG-30 and LG-17: a request answered or expired, and a response that anothe
     { name: 'requestFailed', problem: 'requestAnswered', delivered: null },
   );
 });
+
+test('UX-012, UX-013, UX-030, UX-032: the scroll area is a labelled focusable region, the full option names its details, the PIN hint names the tab, English dates spell the month', () => {
+  const panel = readFileSync(new URL('../src/components/demo/DemoWalletPanel.tsx', import.meta.url), 'utf8');
+  assert.match(panel, /tabIndex=\{0\} role="region" aria-label=\{copy\.screenRegionLabel\}/, 'UX-012: keyboard and screen reader users reach the scrolling screen');
+  assert.ok(/requestProblem[\s\S]{0,200}wallet-request-problem[\s\S]{0,80}scrollIntoView/.test(panel), 'UX-013: the amber line of a locked share is brought into view');
+  for (const locale of ['vi', 'en'] as const) {
+    const copy = DEMO_WALLET_PANEL_TRANSLATIONS[locale];
+    assert.ok(copy.screenRegionLabel.length > 0 && copy.optionFull.includes('{fields}'), `${locale}: label and named details`);
+    assert.ok(/Trường|University tab/.test(copy.pinHint), `${locale}: the PIN hint says where the PIN is on a phone`);
+  }
+  assert.ok(panel.includes("month: locale === 'vi' ? '2-digit' : 'short'"), 'UX-032: English spells the month, Vietnamese keeps the numbers');
+});

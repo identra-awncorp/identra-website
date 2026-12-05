@@ -11,6 +11,8 @@ import type { DiplomaField, WalletCheckNote, WalletProblem } from '../../identra
 // Offered in Vietnamese and English, like the guided demo that shows it.
 export interface DemoWalletPanelCopy {
   phoneLabel: string;
+  /** The wallet screen's scrollable area, for keyboard and screen reader users. */
+  screenRegionLabel: string;
   trialBadge: string;
   trialStrip: string;
   /** Only in a build made with the test-only CertNet switch (config.ts). */
@@ -44,6 +46,8 @@ export interface DemoWalletPanelCopy {
   readingDocument: string;
   /** What CertNet is, on the detail screen of such a document. */
   certnetAbout: string;
+  /** The detail of a CertNet document when CertNet did not answer the lookup of the issuer's name. */
+  issuerNameFailed: string;
   /** The same, when the name is shown: it was written by the recognising body, and the identifier stays because names can be shared. */
   certnetAboutNamed: string;
   statusSection: string;
@@ -138,6 +142,7 @@ export interface DemoWalletPanelCopy {
 
 const vi: DemoWalletPanelCopy = {
   phoneLabel: 'Ví thử trên web, mô phỏng màn hình điện thoại',
+  screenRegionLabel: 'Nội dung màn hình của ví thử',
   trialBadge: 'Ví thử trên web',
   trialStrip: 'Chỉ để trình diễn, không phải ứng dụng Identra',
   testBuildMarker: 'Bản dựng kiểm thử: CertNet trên trang này là bản giả lập để chạy thử, nên mọi kết quả qua CertNet ở đây không có giá trị thật.',
@@ -170,6 +175,7 @@ const vi: DemoWalletPanelCopy = {
   slowCertNet: 'CertNet đang trả lời chậm. Ví vẫn đang đợi, bạn có thể đợi thêm một lát.',
   readingDocument: 'Đang đọc thông tin trên giấy tờ…',
   certnetAbout: 'Nơi cấp của giấy tờ này được kiểm tra qua CertNet, một sổ đăng ký nơi cấp giấy tờ đang thử nghiệm, thay cho danh sách của Identra. CertNet chưa ghi tên nơi cấp nên ví chỉ hiện mã định danh của họ.',
+  issuerNameFailed: 'Chưa tra được tên nơi cấp: CertNet chưa trả lời. Mã định danh vẫn đúng.',
   certnetAboutNamed: 'Nơi cấp của giấy tờ này được kiểm tra qua CertNet, một sổ đăng ký nơi cấp giấy tờ đang thử nghiệm, thay cho danh sách của Identra. Tên nơi cấp do bên công nhận ghi trên CertNet. Mã định danh luôn hiện kèm vì nhiều nơi cấp có thể trùng tên.',
   statusSection: 'Hiệu lực',
   checkedAt: 'Kiểm tra lần cuối lúc {time}',
@@ -191,7 +197,7 @@ const vi: DemoWalletPanelCopy = {
   senderHintCertNet: 'Lúc này ví mới chỉ biết địa chỉ nơi gửi và mã định danh mà nơi cấp tự khai. Khi bạn nhận giấy tờ, ví sẽ kiểm tra nơi cấp qua CertNet.',
   senderIdLabel: 'Mã định danh nơi cấp tự khai',
   pinLabel: 'Mã PIN 6 chữ số nơi cấp đưa cho bạn',
-  pinHint: 'Mã PIN hiện ngay cạnh mã nhận bằng trên trang của trường.',
+  pinHint: 'Mã PIN hiện ngay cạnh mã nhận bằng trên trang của trường (trên điện thoại: tab Trường).',
   pinIncomplete: 'Nhập đủ mã PIN để tiếp tục.',
   keyNote: 'Ví tạo một khóa riêng cho giấy tờ này. Ở ứng dụng thật, điện thoại hỏi vân tay hoặc khuôn mặt để tạo khóa; ví thử tạo khóa ngay trong trình duyệt.',
   accept: 'Nhận giấy tờ',
@@ -222,7 +228,7 @@ const vi: DemoWalletPanelCopy = {
   requestedTitle: 'Họ yêu cầu',
   required: 'Bắt buộc',
   optionsTitle: 'Bạn muốn gửi bao nhiêu?',
-  optionFull: 'Gửi đủ {count} thông tin họ hỏi',
+  optionFull: 'Gửi đủ {count} thông tin họ hỏi: {fields}',
   optionOnly: 'Chỉ gửi {fields}',
   stayingLine: 'Không rời ví lần này: {fields}',
   chooseFirst: 'Chọn mức chia sẻ để tiếp tục.',
@@ -302,6 +308,7 @@ const vi: DemoWalletPanelCopy = {
 
 const en: DemoWalletPanelCopy = {
   phoneLabel: 'Web trial wallet, shown as a phone screen',
+  screenRegionLabel: 'Content of the trial wallet screen',
   trialBadge: 'Web trial wallet',
   trialStrip: 'For the demo only, not the Identra app',
   testBuildMarker: 'Test build: CertNet on this page is a stand-in for testing, so no CertNet result here counts for anything.',
@@ -334,6 +341,7 @@ const en: DemoWalletPanelCopy = {
   slowCertNet: 'CertNet is slow to answer. The wallet is still waiting; you can wait a little longer.',
   readingDocument: 'Reading the document\'s details…',
   certnetAbout: 'This document\'s issuer is checked through CertNet, a register of document issuers being trialled, instead of Identra\'s list. CertNet records no name for the issuer yet, so the wallet shows only its identifier.',
+  issuerNameFailed: 'Could not look up the issuer\'s name: CertNet did not answer. The identifier is still correct.',
   certnetAboutNamed: 'This document\'s issuer is checked through CertNet, a register of document issuers being trialled, instead of Identra\'s list. The issuer\'s name was recorded on CertNet by the body that recognises it. The identifier is always shown with it because several issuers can share a name.',
   statusSection: 'Validity',
   checkedAt: 'Last checked at {time}',
@@ -355,7 +363,7 @@ const en: DemoWalletPanelCopy = {
   senderHintCertNet: 'For now the wallet only knows the sender\'s address and the identifier the issuer gives for itself. When you receive the document, the wallet will check the issuer through CertNet.',
   senderIdLabel: 'Identifier the issuer gives for itself',
   pinLabel: 'The 6-digit PIN the issuer gave you',
-  pinHint: 'The PIN is shown right next to the diploma code on the university\'s page.',
+  pinHint: 'The PIN is shown right next to the diploma code on the university\'s page (on a phone: the University tab).',
   pinIncomplete: 'Enter the whole PIN to continue.',
   keyNote: 'The wallet makes a key for this document alone. In the real app the phone asks for your fingerprint or face to make it; the trial wallet makes it in the browser.',
   accept: 'Accept document',
@@ -386,7 +394,7 @@ const en: DemoWalletPanelCopy = {
   requestedTitle: 'What they ask for',
   required: 'Required',
   optionsTitle: 'How much do you want to send?',
-  optionFull: 'Send all {count} details they asked for',
+  optionFull: 'Send all {count} details they asked for: {fields}',
   optionOnly: 'Send only {fields}',
   stayingLine: 'Not leaving the wallet this time: {fields}',
   chooseFirst: 'Choose how much to share to continue.',

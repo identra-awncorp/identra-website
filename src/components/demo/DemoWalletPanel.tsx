@@ -84,11 +84,12 @@ const STATUS_STYLE: Record<WalletCredentialStatus, { text: string; icon: typeof 
   invalid: { text: 'text-rose-700', icon: ShieldAlert },
 };
 
+// Vietnamese keeps the numbers; English spells the month, as dd/mm reads as mm/dd to half the readers.
 const timeFormat = (locale: WalletLocale) => new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-GB', {
   hour: '2-digit',
   minute: '2-digit',
   day: '2-digit',
-  month: '2-digit',
+  month: locale === 'vi' ? '2-digit' : 'short',
   year: 'numeric',
 });
 
@@ -330,6 +331,12 @@ export default function DemoWalletPanel({ locale, inbox, generation, clockOffset
   const state = useSyncExternalStore(controller?.subscribe ?? noop, controller?.getState ?? (() => IDLE_STATE), () => IDLE_STATE);
   const { screen, held, busy, checking, notes } = state;
 
+  // A locked share screen explains itself in an amber line that may sit below the fold of the wallet's scroll: bring it into view.
+  const requestProblem = screen.name === 'requestConsent' ? screen.problem : null;
+  useEffect(() => {
+    if (requestProblem) window.requestAnimationFrame(() => document.querySelector('[data-testid="wallet-request-problem"]')?.scrollIntoView({ block: 'nearest' }));
+  }, [requestProblem]);
+
   useEffect(() => {
     if (!controller) return;
     setPin('');
@@ -478,7 +485,9 @@ export default function DemoWalletPanel({ locale, inbox, generation, clockOffset
             {item.summary.trustPath === 'did' && lookup?.state !== 'loading' && (
               <p className="type-body-sm flex items-start gap-2 rounded-2xl bg-[#EEF1FF] px-4 py-3 text-slate-700" data-testid="wallet-certnet-about">
                 <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#354CE1]" />
-                <span>{issuer?.trustPath === 'did' && issuer.name ? copy.certnetAboutNamed : copy.certnetAbout}</span>
+                <span data-testid={lookup?.state === 'failed' ? 'wallet-certnet-name-failed' : undefined}>
+                  {lookup?.state === 'failed' ? copy.issuerNameFailed : issuer?.trustPath === 'did' && issuer.name ? copy.certnetAboutNamed : copy.certnetAbout}
+                </span>
               </p>
             )}
             <section className={card} aria-labelledby="demo-wallet-fields">
@@ -647,7 +656,7 @@ export default function DemoWalletPanel({ locale, inbox, generation, clockOffset
           <p className="type-caption text-white/75">{copy.trialStrip}</p>
         </div>
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[34px] bg-[#F5F7FB]">
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-3 [overscroll-behavior:contain]">{body}</div>
+          <div tabIndex={0} role="region" aria-label={copy.screenRegionLabel} className={`min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-3 [overscroll-behavior:contain] ${focusRing}`}>{body}</div>
           {actions && <div className="space-y-1 bg-[#F5F7FB] px-4 pb-4 pt-3 shadow-[0_-1px_0_rgba(15,30,54,0.08)]">{actions}</div>}
         </div>
       </div>
@@ -746,7 +755,7 @@ export function RequestConsentActions({
                   />
                   <span className="type-body-sm text-[#0F1E36]">
                     {option.withheld.length === 0
-                      ? fill(copy.optionFull, { count: option.fields.length })
+                      ? fill(copy.optionFull, { count: option.fields.length, fields: fieldList(option.fields) })
                       : fill(copy.optionOnly, { fields: fieldList(option.fields) })}
                   </span>
                 </label>

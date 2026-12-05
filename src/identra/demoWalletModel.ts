@@ -563,7 +563,8 @@ export interface WalletControllerState {
   lookup: NameLookup | null;
 }
 
-export type NameLookup = { id: string; state: 'loading' } | { id: string; state: 'done'; name: string | null };
+/** `failed`: CertNet did not answer (no name is known either way); `done`: it answered, with a name or without. */
+export type NameLookup = { id: string; state: 'loading' } | { id: string; state: 'done'; name: string | null } | { id: string; state: 'failed' };
 
 export type WalletLike = Pick<Wallet, 'offers' | 'credentials' | 'presentations'>;
 
@@ -633,7 +634,7 @@ export const createWalletController = (
     const result = await wallet.credentials.get(credentialId);
     if (lookup !== lookups) return;
     set({
-      lookup: { id: credentialId, state: 'done', name: result.ok ? result.credential.issuerDisplayName ?? null : null },
+      lookup: result.ok ? { id: credentialId, state: 'done', name: result.credential.issuerDisplayName ?? null } : { id: credentialId, state: 'failed' },
       // The claims come with it when the document was listed before they were read.
       held: result.ok ? state.held.map((item) => (item.summary.id === credentialId && !item.details ? { ...item, details: withoutName(result.credential) } : item)) : state.held,
     });
@@ -831,7 +832,9 @@ export const createWalletController = (
       const lookup = certnet ? ++lookups : lookups;
       set({ checking: { id: credentialId, failed: false }, ...(certnet ? { lookup: { id: credentialId, state: 'loading' as const } } : {}) });
       const result = await recheck(credentialId, true);
-      if (certnet && lookup === lookups) set({ lookup: { id: credentialId, state: 'done', name: result.ok ? result.issuerDisplayName ?? null : null } });
+      // CertNet unreachable (the check failed, or it settled nothing for that reason): no answer about the name either.
+      const unanswered = !result.ok || state.notes[credentialId] === 'certnetUnavailable';
+      if (certnet && lookup === lookups) set({ lookup: unanswered ? { id: credentialId, state: 'failed' } : { id: credentialId, state: 'done', name: result.ok ? result.issuerDisplayName ?? null : null } });
       set({ checking: result.ok && result.status !== 'unknown' ? null : { id: credentialId, failed: true } });
     },
   };

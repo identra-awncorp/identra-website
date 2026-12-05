@@ -370,6 +370,31 @@ test('wallet re-check: the name shown is the one this check returned; null remov
   assert.equal(controller.getState().notes['c1'], 'issuerNotRecognised');
 });
 
+test('UX-014: CertNet not answering is "failed", not "done without a name": for the visit\'s lookup and for a re-check', async () => {
+  const { wallet, gets, refreshes } = certnetWallet();
+  const controller = createWalletController(wallet, () => undefined, () => 'vi');
+  const refreshing = controller.refresh();
+  await tick();
+  answerAll(gets);
+  await refreshing;
+  const credentials = wallet.credentials as unknown as { get: unknown };
+  credentials.get = async () => ({ ok: false as const, code: 'DID_RESOLUTION_UNAVAILABLE' });
+  controller.openDetail('c1');
+  await tick();
+  assert.deepEqual(controller.getState().lookup, { id: 'c1', state: 'failed' }, 'the lookup got no answer');
+
+  const checking = controller.checkAgain('c1');
+  refreshes[0]!.resolve({ ok: true, status: 'unknown', checks: [{ id: 'did_resolution', ok: false, code: 'DID_RESOLUTION_UNAVAILABLE' }], checkedAt: '', lastValidAt: null, issuerDisplayName: null });
+  await checking;
+  assert.deepEqual(controller.getState().lookup, { id: 'c1', state: 'failed' }, 'a check that CertNet could not answer is not "no name recorded"');
+  const again = controller.checkAgain('c1');
+  refreshes[1]!.resolve({ ok: false, code: 'NETWORK_ERROR' });
+  await again;
+  assert.deepEqual(controller.getState().lookup, { id: 'c1', state: 'failed' });
+  for (const locale of ['vi', 'en'] as const) assert.ok(W[locale].issuerNameFailed.includes('CertNet') && !/chưa ghi tên|records no name/.test(W[locale].issuerNameFailed));
+  assert.equal(W.vi.issuerNameFailed, 'Chưa tra được tên nơi cấp: CertNet chưa trả lời. Mã định danh vẫn đúng.');
+});
+
 // "Not recognised" ---------------------------------------------------------------------------------------------------
 
 test('wallet: ISSUER_NOT_TRUSTED on the CertNet path is its own final answer at receipt and on a re-check, not a network or "could not check" problem', () => {

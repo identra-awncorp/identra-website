@@ -80,7 +80,7 @@ export const IdentityFlowGraph: React.FC<IdentityFlowGraphProps> = ({
                         ? 'bg-emerald-500 border-emerald-600 text-white shadow-sm shadow-emerald-500/20' 
                         : isActive 
                           ? 'bg-white border-[#354CE1] text-[#354CE1] shadow-md shadow-[#354CE1]/15 ring-2 ring-indigo-50' 
-                          : 'bg-white border-slate-200 text-slate-400'
+                          : 'bg-white border-slate-200 text-slate-600'
                     }`}
                     whileHover={shouldReduceMotion ? undefined : { scale: 1.1 }}
                     transition={{ type: "spring", stiffness: 400, damping: 20 }}
@@ -96,22 +96,22 @@ export const IdentityFlowGraph: React.FC<IdentityFlowGraphProps> = ({
                 </div>
 
                 {/* Helpful Hover Tooltip */}
-                <div className="absolute -top-10 scale-0 group-hover:scale-100 transition-all duration-200 bg-slate-900 text-white text-[9px] font-mono py-1 px-2.5 rounded shadow-lg pointer-events-none whitespace-nowrap z-50">
+                <div className="absolute -top-10 scale-0 group-hover:scale-100 transition-all duration-200 bg-slate-900 text-white text-[10px] font-mono py-1 px-2.5 rounded shadow-lg pointer-events-none whitespace-nowrap z-50">
                   {st.label}
                 </div>
 
                 {/* Step Labels */}
                 <div className="mt-1.5 w-16 sm:w-20 md:w-24 text-center">
-                  <span className={`block text-[9.5px] font-extrabold font-sans leading-tight tracking-tight line-clamp-2 transition-colors ${
+                  <span className={`block text-[10px] font-extrabold font-sans leading-tight tracking-tight line-clamp-2 transition-colors ${
                     isActive 
                       ? 'text-[#354CE1]' 
                       : isDone 
                         ? 'text-emerald-600 font-bold' 
-                        : 'text-slate-400'
+                        : 'text-slate-600'
                   }`}>
                     {st.label}
                   </span>
-                  <span className="block text-[7px] text-slate-400 font-mono uppercase tracking-wider scale-90 mt-0.5">
+                  <span className="block text-[10px] text-slate-600 font-mono uppercase tracking-wider mt-0.5">
                     {t.stepLabel.replace('{index}', String(idx + 1))}
                   </span>
                 </div>

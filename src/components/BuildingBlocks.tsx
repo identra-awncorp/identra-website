@@ -224,7 +224,7 @@ export default function BuildingBlocks({ onOpenSandbox }: BuildingBlocksProps) {
                     <Smartphone className="w-4.5 h-4.5 text-[#354CE1]" />
                     <span className="text-xs font-semibold text-slate-800">{buildingBlocksT.verificationsDesk}</span>
                   </div>
-                  <span className="type-technical text-slate-400 uppercase">{buildingBlocksT.signalEngine}</span>
+                  <span className="type-technical text-slate-600 uppercase">{buildingBlocksT.signalEngine}</span>
                 </div>
 
                 <div className="space-y-2">

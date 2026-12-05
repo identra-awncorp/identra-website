@@ -400,7 +400,7 @@ function ApplyJobApplicationFlow({
                 <div className="space-y-1 text-center sm:text-left">
                   <div className="flex items-center justify-center sm:justify-start gap-2">
                     <span className="font-bold text-xs text-slate-900">{uiT.applyWithIdentra}</span>
-                    <span className="px-2 py-0.5 rounded-full bg-[#354CE1] text-[9px] font-bold text-white font-mono uppercase tracking-wider">
+                    <span className="px-2 py-0.5 rounded-full bg-[#354CE1] text-[10px] font-bold text-white font-mono uppercase tracking-wider">
                       {uiT.oneClickAutofillBadge}
                     </span>
                   </div>
@@ -415,7 +415,7 @@ function ApplyJobApplicationFlow({
                 type="button"
                 onClick={openVerifier}
                 disabled={isProcessingAction}
-                className="px-3.5 py-2 rounded-xl bg-white hover:bg-indigo-50 border border-[#354CE1]/30 text-[#354CE1] text-xs font-bold shrink-0 transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer hover:border-[#354CE1] active:scale-[0.98]"
+                className="min-h-11 px-3.5 py-2 rounded-xl bg-white hover:bg-indigo-50 border border-[#354CE1]/30 text-[#354CE1] text-xs font-bold shrink-0 transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer hover:border-[#354CE1] active:scale-[0.98]"
               >
                 <QrCode aria-hidden="true" className="h-3.5 w-3.5 text-[#354CE1]" />
                 <span>{uiT.scanQrAutofill}</span>
@@ -624,7 +624,7 @@ function ApplyJobApplicationFlow({
               <div className="space-y-3 pt-1 border-t border-slate-100">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">{uiT.relevantCertificates}</label>
-                  <span className="text-[10px] text-slate-400 font-mono font-bold">
+                  <span className="text-[10px] text-slate-600 font-mono font-bold">
                     {formatText(uiT.certificatesAdded, { count: jobCerts.length })}
                   </span>
                 </div>
@@ -1024,19 +1024,19 @@ function ApplyJobApplicationFlow({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11.5px]">
                 <div>
-                  <span className="block text-slate-400 text-[10px] font-bold uppercase tracking-wider">{uiT.candidateNameSummaryLabel}</span>
+                  <span className="block text-slate-600 text-[10px] font-bold uppercase tracking-wider">{uiT.candidateNameSummaryLabel}</span>
                   <span className="font-bold text-slate-900">{jobName}</span>
                 </div>
                 <div>
-                  <span className="block text-slate-400 text-[10px] font-bold uppercase tracking-wider">{uiT.jobRoleSummaryLabel}</span>
+                  <span className="block text-slate-600 text-[10px] font-bold uppercase tracking-wider">{uiT.jobRoleSummaryLabel}</span>
                   <span className="font-semibold text-slate-800">{uiT.jobRoleTitle}</span>
                 </div>
                 <div>
-                  <span className="block text-slate-400 text-[10px] font-bold uppercase tracking-wider">{uiT.contactEmailSummaryLabel}</span>
+                  <span className="block text-slate-600 text-[10px] font-bold uppercase tracking-wider">{uiT.contactEmailSummaryLabel}</span>
                   <span className="font-mono text-slate-700">{jobEmail}</span>
                 </div>
                 <div>
-                  <span className="block text-slate-400 text-[10px] font-bold uppercase tracking-wider">{uiT.phoneSummaryLabel}</span>
+                  <span className="block text-slate-600 text-[10px] font-bold uppercase tracking-wider">{uiT.phoneSummaryLabel}</span>
                   <span className="font-mono text-slate-700">{jobPhone}</span>
                 </div>
               </div>
@@ -1044,7 +1044,7 @@ function ApplyJobApplicationFlow({
               {/* Identra Verification Status Badge */}
               <div className="pt-2 border-t border-slate-200/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <ShieldCheck className={`w-4 h-4 ${isCryptographicallySecured ? 'text-emerald-600' : 'text-amber-500'}`} />
+                  <ShieldCheck className={`w-4 h-4 ${isCryptographicallySecured ? 'text-emerald-600' : 'text-amber-700'}`} />
                   <span className="text-[11px] font-medium text-slate-700">
                     {uiT.idvSummaryLabel}
                   </span>
@@ -1061,7 +1061,7 @@ function ApplyJobApplicationFlow({
 
             {/* Corporate Next Steps Timeline */}
             <div className="max-w-lg mx-auto text-left space-y-3">
-              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider font-mono">
+              <div className="text-[11px] font-bold text-slate-600 uppercase tracking-wider font-mono">
                 {uiT.nextStepsTitle}
               </div>
               <div className="space-y-2 text-xs">
@@ -1343,7 +1343,7 @@ export default function ApplyJobDemoPage({ onBackToList }: ApplyJobDemoPageProps
           <button
             type="button"
             onClick={onBackToList}
-            className="flex items-center gap-2 text-slate-600 hover:text-[#354CE1] transition font-semibold text-sm group"
+            className="flex min-h-6 items-center gap-2 py-1 text-slate-600 hover:text-[#354CE1] transition font-semibold text-sm group"
           >
             <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
             <span>{t.backToScenarios}</span>
@@ -1379,7 +1379,7 @@ export default function ApplyJobDemoPage({ onBackToList }: ApplyJobDemoPageProps
             <button
               type="button"
               onClick={handleReset}
-              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition cursor-pointer"
+              className="min-h-11 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition cursor-pointer"
             >
               {t.resetDemo}
             </button>
@@ -1438,7 +1438,7 @@ export default function ApplyJobDemoPage({ onBackToList }: ApplyJobDemoPageProps
                     {t.flowTitle}
                   </h3>
                 </div>
-                <div className="flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-100/50 px-2.5 py-0.5 rounded-full text-[9px] font-bold font-mono">
+                <div className="flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-100/50 px-2.5 py-0.5 rounded-full text-[10px] font-bold font-mono">
                   <Sparkles className={`w-2.5 h-2.5 text-emerald-600 ${shouldReduceMotion ? '' : 'animate-pulse'}`} />
                   <span>{t.coreVersion}</span>
                 </div>
@@ -1447,25 +1447,25 @@ export default function ApplyJobDemoPage({ onBackToList }: ApplyJobDemoPageProps
               {/* Dynamic Risk Engine Header metrics */}
               <div className="grid grid-cols-3 gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-150 text-center text-xs font-mono">
                 <div>
-                  <span className="block text-[8px] text-slate-400 font-bold uppercase tracking-wider mb-0.5">{t.riskLevel}</span>
+                  <span className="block text-[10px] text-slate-600 font-bold uppercase tracking-wider mb-0.5">{t.riskLevel}</span>
                   <span className={`font-bold text-[10px] ${
-                    riskStatus === t.ssiRiskTrusted ? 'text-emerald-600' : 'text-amber-600'
+                    riskStatus === t.ssiRiskTrusted ? 'text-emerald-600' : 'text-amber-700'
                   }`}>
                     {riskStatus}
                   </span>
                 </div>
                 <div className="border-x border-slate-200">
-                  <span className="block text-[8px] text-slate-400 font-bold uppercase tracking-wider mb-0.5">{t.trustScore}</span>
+                  <span className="block text-[10px] text-slate-600 font-bold uppercase tracking-wider mb-0.5">{t.trustScore}</span>
                   <span className={`font-extrabold text-[11px] ${
-                    verificationOutcome === 'verified' ? 'text-emerald-600' : 'text-amber-600'
+                    verificationOutcome === 'verified' ? 'text-emerald-600' : 'text-amber-700'
                   }`}>
                     {isSuccess ? evidenceStatus : '---'}
                   </span>
                 </div>
                 <div>
-                  <span className="block text-[8px] text-slate-400 font-bold uppercase tracking-wider mb-0.5">{t.systemState}</span>
+                  <span className="block text-[10px] text-slate-600 font-bold uppercase tracking-wider mb-0.5">{t.systemState}</span>
                   <span className={`font-bold text-[10px] ${
-                    isSuccess && verificationOutcome === 'verified' ? 'text-emerald-600' : 'text-amber-500'
+                    isSuccess && verificationOutcome === 'verified' ? 'text-emerald-600' : 'text-amber-700'
                   }`}>
                     {systemStatus}
                   </span>
@@ -1508,7 +1508,7 @@ export default function ApplyJobDemoPage({ onBackToList }: ApplyJobDemoPageProps
                           ? 'bg-[#354CE1] border-[#354CE1] text-white shadow-md'
                           : isActive
                             ? `bg-white border-[#354CE1] text-[#354CE1] shadow-sm ring-4 ring-indigo-50 scale-105 font-bold ${shouldReduceMotion ? '' : 'animate-pulse'}`
-                            : 'bg-white border-slate-200 text-slate-400'
+                            : 'bg-white border-slate-200 text-slate-600'
                       }`}>
                         {isDone ? (
                           <Check className="w-3 h-3 stroke-[3]" />
@@ -1521,17 +1521,17 @@ export default function ApplyJobDemoPage({ onBackToList }: ApplyJobDemoPageProps
                       <div className="space-y-1">
                         <div className="flex items-center justify-between gap-2">
                           <p className={`text-xs font-bold transition-colors ${
-                            isDone || isActive ? 'text-slate-900' : 'text-slate-400'
+                            isDone || isActive ? 'text-slate-900' : 'text-slate-600'
                           }`}>
                             {st.label}
                           </p>
                           {isActive && (
-                            <span className={`text-[8px] font-bold font-mono px-1.5 py-0.5 bg-indigo-500 text-white rounded-md uppercase tracking-wider shrink-0 ${shouldReduceMotion ? '' : 'animate-pulse'}`}>
+                            <span className={`text-[10px] font-bold font-mono px-1.5 py-0.5 bg-indigo-500 text-white rounded-md uppercase tracking-wider shrink-0 ${shouldReduceMotion ? '' : 'animate-pulse'}`}>
                               {t.active}
                             </span>
                           )}
                           {isDone && !isActive && (
-                            <span className="text-[8px] font-bold font-mono px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded-md uppercase tracking-wider shrink-0">
+                            <span className="text-[10px] font-bold font-mono px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded-md uppercase tracking-wider shrink-0">
                               {t.pass}
                             </span>
                           )}
@@ -1544,7 +1544,7 @@ export default function ApplyJobDemoPage({ onBackToList }: ApplyJobDemoPageProps
                       {/* Micro-Verification Checks Sub-Checklist */}
                       {(isActive || isDone) && subChecks.length > 0 && (
                         <div className="pt-2 border-t border-slate-100/60 space-y-1.5">
-                          <div className="text-[8px] font-bold uppercase tracking-wider text-slate-400 mb-1 font-mono">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1 font-mono">
                             {t.underlyingChecks}
                           </div>
                           <div className="grid grid-cols-1 gap-1">
@@ -1552,22 +1552,22 @@ export default function ApplyJobDemoPage({ onBackToList }: ApplyJobDemoPageProps
                               const checkStatus = stageSnapshot?.detailStatuses[cIdx] ?? 'pending';
 
                               return (
-                                <div key={cIdx} className="flex items-center gap-2 text-[9.5px] font-mono leading-none">
+                                <div key={cIdx} className="flex items-center gap-2 text-[10px] font-mono leading-none">
                                   {checkStatus === 'done' ? (
-                                    <span className="h-3.5 w-3.5 rounded bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-[8px] shrink-0 border border-emerald-100">✓</span>
+                                    <span className="h-3.5 w-3.5 rounded bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-[10px] shrink-0 border border-emerald-100">✓</span>
                                   ) : checkStatus === 'active' ? (
-                                    <span className={`h-3.5 w-3.5 rounded bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-100 ${shouldReduceMotion ? '' : 'animate-pulse'}`}>
+                                    <span className={`h-3.5 w-3.5 rounded bg-amber-50 text-amber-700 flex items-center justify-center shrink-0 border border-amber-100 ${shouldReduceMotion ? '' : 'animate-pulse'}`}>
                                       <span className={`h-1 w-1 rounded-full bg-amber-500 ${shouldReduceMotion ? '' : 'animate-ping'}`} />
                                     </span>
                                   ) : (
-                                    <span className="h-3.5 w-3.5 rounded bg-slate-50 text-slate-400 flex items-center justify-center text-[8px] shrink-0 border border-slate-100">−</span>
+                                    <span className="h-3.5 w-3.5 rounded bg-slate-50 text-slate-400 flex items-center justify-center text-[10px] shrink-0 border border-slate-100">−</span>
                                   )}
                                   <span className={
                                     checkStatus === 'done'
                                       ? 'text-slate-600 font-medium'
                                       : checkStatus === 'active'
-                                        ? `text-amber-600 font-semibold ${shouldReduceMotion ? '' : 'animate-pulse'}`
-                                        : 'text-slate-400'
+                                        ? `text-amber-700 font-semibold ${shouldReduceMotion ? '' : 'animate-pulse'}`
+                                        : 'text-slate-600'
                                   }>
                                     {label}
                                   </span>

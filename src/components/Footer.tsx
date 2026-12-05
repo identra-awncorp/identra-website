@@ -90,7 +90,7 @@ export default function Footer({ onOpenSandbox, onViewChange }: FooterProps) {
         {translate('pageUnavailableNotice')}
       </div>
     )}
-    <footer className="bg-[#5B6DFF] text-white pt-16 pb-12 overflow-hidden">
+    <footer className="bg-[#354CE1] text-white pt-16 pb-12 overflow-hidden">
       <div className="max-w-7xl mx-auto px-6 space-y-16">
         <div className="bg-white text-slate-900 rounded-3xl p-8 md:p-12 shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="space-y-2 text-center md:text-left">
@@ -153,7 +153,7 @@ export default function Footer({ onOpenSandbox, onViewChange }: FooterProps) {
                     translate(section.titleKey)
                   )}
                 </h3>
-                <ul className={['space-y-2', isCompact ? 'text-[11px]' : ''].join(' ')}>
+                <ul className={['space-y-0', isCompact ? 'text-[11px]' : ''].join(' ')}>
                   {section.links.map((link) => {
                     const view = 'view' in link ? link.view : undefined;
 
@@ -162,7 +162,7 @@ export default function Footer({ onOpenSandbox, onViewChange }: FooterProps) {
                         <a
                           href={hrefForView(view)}
                           onClick={(event) => navigate(event, view)}
-                          className="hover:text-white transition"
+                          className="inline-block py-1 hover:text-white transition"
                         >
                           {translate(link.key)}
                         </a>
@@ -185,8 +185,8 @@ export default function Footer({ onOpenSandbox, onViewChange }: FooterProps) {
             </div>
           </div>
 
-          <div className="flex flex-col md:flex-row items-center justify-between gap-6 text-[10.5px] text-indigo-200">
-            <div className="flex flex-wrap justify-center md:justify-start gap-x-4 gap-y-2">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-6 text-[10.5px] text-indigo-100">
+            <div className="flex flex-wrap justify-center md:justify-start gap-x-4 gap-y-0">
               {FOOTER_LEGAL_LINKS.map((link) => {
                 const view = 'view' in link ? link.view : undefined;
 
@@ -195,7 +195,7 @@ export default function Footer({ onOpenSandbox, onViewChange }: FooterProps) {
                     key={link.key}
                     href={hrefForView(view)}
                     onClick={(event) => navigate(event, view)}
-                    className="hover:text-white transition underline underline-offset-2"
+                    className="inline-block py-1.5 hover:text-white transition underline underline-offset-2"
                   >
                     {translate(link.key)}
                   </a>

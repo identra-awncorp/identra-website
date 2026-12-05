@@ -110,7 +110,7 @@ const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible
 const primaryButton = `type-control inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#354CE1] px-5 text-white transition-colors hover:bg-[#2539BE] disabled:cursor-not-allowed disabled:bg-[#354CE1]/60 ${focusRing}`;
 const secondaryButton = `type-control inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`;
 const panel = 'rounded-3xl border border-slate-200 bg-white p-5 sm:p-6';
-const apiText = 'break-words [overflow-wrap:anywhere]';
+const apiText = '[overflow-wrap:anywhere]';
 
 const isNarrow = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches;
 const scrollBehavior = (): ScrollBehavior => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
@@ -1097,7 +1097,7 @@ export default function DiplomaGuidedDemoPage() {
                       {content}
                     </button>
                   ) : (
-                    <div className={`${frame} ${status === 'upcoming' ? 'opacity-70' : ''}`}>{content}</div>
+                    <div className={frame}>{content}</div>
                   )}
                 </li>
               );

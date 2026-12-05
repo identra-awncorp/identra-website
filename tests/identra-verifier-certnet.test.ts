@@ -342,3 +342,10 @@ test('the result details list has no paragraph as a direct child', () => {
     }
   }
 });
+
+test('UX-014: with no CertNet name the wallet does not claim CertNet recorded none (the SDK gives null also when CertNet did not answer)', () => {
+  for (const copy of [W.vi, W.en]) {
+    assert.doesNotMatch(copy.certnetAbout, /CertNet chưa ghi tên nơi cấp nên|CertNet records no name for the issuer yet/);
+    assert.match(copy.certnetAbout, /chưa trả lời|did not answer/);
+  }
+});

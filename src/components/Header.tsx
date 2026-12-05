@@ -290,7 +290,7 @@ export default function Header({ onViewChange, currentView }: HeaderProps) {
     setMobileMenuOpen(false);
 
     if (onViewChange) {
-      onViewChange('docs');
+      onViewChange('demo');
       return;
     }
 

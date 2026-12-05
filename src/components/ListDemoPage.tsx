@@ -100,6 +100,17 @@ export default function ListDemoPage({ onBackToLanding }: ListDemoPageProps) {
               {t.heroTitle}
             </h1>
 
+            <p className="mb-6 -mt-2">
+              <Link
+                to={viewToPath('school-portal', routeLocale)}
+                data-testid="demo-hub-school-portal"
+                className="type-control inline-flex min-h-11 items-center gap-2 text-white underline underline-offset-4 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                <span>{t.portalLink}</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </p>
+
             <div className="flex flex-wrap items-center gap-4 mb-10">
               <Link
                 to={demoScenarioPath('diploma', routeLocale)}

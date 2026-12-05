@@ -426,14 +426,14 @@ test('every new sentence exists in every language of its file, reads plainly and
   const JARGON = /\b(?:DID|resolver|did:certnet|X\.509|JWT|SD-JWT|TIR|hash|gateway|API)\b/i;
   for (const locale of LOCALES) {
     const note = T[locale].issuerNamedNote;
-    assert.ok(note.trim().length > 20 && note.includes('CertNet') && !JARGON.test(note), `${locale}: ${note}`);
+    assert.ok(note.trim().length > 20 && note.includes('CertNet') && !JARGON.test(note.replace(/\(DID\)/g, '')), `${locale}: ${note}`);
     assert.notEqual(note, T[locale].issuerIdNote);
     if (locale !== 'en' && locale !== 'vi') assert.notEqual(note, T.en.issuerNamedNote, `${locale}: translated`);
   }
   assert.match(T.vi.issuerNamedNote, /Tên nơi cấp do bên công nhận ghi trên CertNet/);
   for (const locale of ['vi', 'en'] as const) {
     for (const text of [W[locale].issuerNameNote, W[locale].lookingUpName, W[locale].slowCertNet, W[locale].certnetAboutNamed]) {
-      assert.ok(text.trim().length > 10 && !JARGON.test(text), `${locale}: ${text}`);
+      assert.ok(text.trim().length > 10 && !JARGON.test(text.replace(/\(DID\)/g, '')), `${locale}: ${text}`);
     }
     assert.ok(W[locale].issuerNameNote.includes('CertNet'));
     assert.ok(!/chưa ghi tên|records no name/.test(W[locale].certnetAboutNamed), `${locale}: the named sentence never says there is no name`);

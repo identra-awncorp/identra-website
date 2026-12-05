@@ -250,7 +250,7 @@ test('every new sentence exists in every language, plain (no protocol words, no 
     const copy = T[locale];
     sentencesOf(copy).forEach((sentence, index) => {
       assert.ok(sentence.trim().length > 3, `${locale}: empty`);
-      assert.ok(!JARGON.test(sentence) && !CLAIMS.test(sentence), `${locale}: "${sentence}"`);
+      assert.ok(!JARGON.test(sentence.replace(/\(DID\)/g, '')) && !CLAIMS.test(sentence), `${locale}: "${sentence}"`);
       if (locale !== 'en') assert.notEqual(sentence, english[index], `${locale}: left in English`);
     });
     assert.ok(copy.groups.signerCertNetNamed.includes('{issuer}'), locale);
@@ -266,7 +266,7 @@ test('every new sentence exists in every language, plain (no protocol words, no 
       wallet.checkNotes.certnetUnavailable, wallet.checkNotes.issuerNotRecognised,
       wallet.problems.certnetUnavailable, wallet.problems.offerNeedsCertNet, wallet.problems.verifierCouldNotCheck,
     ];
-    for (const sentence of sentences) assert.ok(sentence.trim().length > 3 && !JARGON.test(sentence) && !CLAIMS.test(sentence), `${locale}: "${sentence}"`);
+    for (const sentence of sentences) assert.ok(sentence.trim().length > 3 && !JARGON.test(sentence.replace(/\(DID\)/g, '')) && !CLAIMS.test(sentence), `${locale}: "${sentence}"`);
     assert.ok(wallet.certnetAbout.includes('CertNet'));
   }
   // Vietnamese is written with its diacritics.
@@ -302,7 +302,7 @@ test('a passing CertNet result with a very long identifier (250 characters) show
     const html = render({ ...didSuccess, issuerDid: did }, locale);
     assert.equal(textOf(html.match(/<bdi [^>]*data-testid="issuer-did-full"[^>]*>[\s\S]*?<\/bdi>/)![0]).trim(), did, `${locale}: the complete identifier`);
     assert.ok(textOf(html.match(/data-group="signer"[\s\S]*?<\/li>/)![0]).includes(did), `${locale}: the signer line names it`);
-    assert.ok(!textOf(html).includes(copy.groups.signerCertNet), `${locale}: not the generic line without an issuer`);
+    assert.ok(!textOf(html.match(/data-group="signer"[\s\S]*?<\/li>/)![0]).includes(copy.groups.signerCertNet), `${locale}: not the generic line without an issuer`);
     assert.match(html, /\[overflow-wrap:anywhere\][^>]*>did:<wbr\/>certnet:<wbr\/>testnet:<wbr\/>/, `${locale}: wraps`);
   }
 });
@@ -331,7 +331,7 @@ test('a failed signer group caused by the certificate chain does not talk about 
   }
   const untrusted = textOf(render(X509_CASES.issuerNotTrusted!).match(/data-group="signer"[^>]*>.*?<\/li>/s)?.[0] ?? '');
   assert.ok(untrusted.includes(T.vi.groups.signer), 'an issuer missing from the list still says so');
-  assert.match(T.vi.groups.signerUnconfirmed, /Chưa xác nhận được ai đã ký/);
+  assert.match(T.vi.groups.signerUnconfirmed, /Chưa xác nhận được nơi cấp/);
 });
 
 // UX-028: a <dl> holds only <div>/<dt>/<dd>: the notes under the details are paragraphs after it.

@@ -158,8 +158,8 @@ const vi: DemoWalletPanelCopy = {
   documentTypes: { diploma: 'Bằng tốt nghiệp', unknown: 'Loại giấy tờ khác' },
   receivedOn: 'Nhận lúc {time}',
   statuses: {
-    valid: 'Còn hiệu lực',
-    unknown: 'Chưa kiểm tra được',
+    valid: 'Hợp lệ',
+    unknown: 'Chưa kiểm tra được trạng thái',
     revoked: 'Đã thu hồi',
     suspended: 'Đang tạm dừng',
     invalid: 'Không hợp lệ',
@@ -324,7 +324,7 @@ const en: DemoWalletPanelCopy = {
   documentTypes: { diploma: 'Diploma', unknown: 'Other document' },
   receivedOn: 'Received at {time}',
   statuses: {
-    valid: 'Active',
+    valid: 'Valid',
     unknown: 'Could not check',
     revoked: 'Revoked',
     suspended: 'Suspended',

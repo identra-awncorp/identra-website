@@ -22,7 +22,7 @@ test('footer: #354CE1 background, no indigo-200 text, links at least 24 px high'
   assert.match(footer, /<footer className="bg-\[#354CE1\]/);
   assert.doesNotMatch(footer, /text-indigo-200/);
   assert.match(footer, /inline-block py-1\.5 hover:text-white transition underline/);
-  assert.match(footer, /inline-block py-1 hover:text-white transition"/);
+  assert.match(footer, /inline-block min-h-6 py-1 hover:text-white transition"/);
 });
 
 test('apply-job demo page: no text under 10 px, no slate-400 / amber-500 / amber-600 text', () => {

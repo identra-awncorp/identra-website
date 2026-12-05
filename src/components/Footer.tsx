@@ -162,7 +162,7 @@ export default function Footer({ onOpenSandbox, onViewChange }: FooterProps) {
                         <a
                           href={hrefForView(view)}
                           onClick={(event) => navigate(event, view)}
-                          className="inline-block py-1 hover:text-white transition"
+                          className="inline-block min-h-6 py-1 hover:text-white transition"
                         >
                           {translate(link.key)}
                         </a>

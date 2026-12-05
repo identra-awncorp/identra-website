@@ -5,6 +5,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { APPLY_JOB_DEMO_PAGE_TRANSLATIONS } from '../src/translations/demo/ApplyJobDemoPageTranslations';
 import {
   getApplyJobFieldProvenance,
   getApplyJobVerificationOutcome,
@@ -141,4 +142,17 @@ test('validates manual identity, URLs, and certificate drafts', () => {
     ),
     'certificate-incomplete',
   );
+});
+
+// UX-026: no invented version, no terminal-style bracket labels, the salary in the money the page's readers use.
+test('the apply-job page has no made-up version, no [LABEL] log lines and a salary in VND', () => {
+  for (const [locale, copy] of Object.entries(APPLY_JOB_DEMO_PAGE_TRANSLATIONS)) {
+    const page = (copy as { page: { coreVersion: string; logs: Record<string, string> } }).page;
+    const salary = (copy as { flowUi: { salaryBadge: string } }).flowUi.salaryBadge;
+    assert.ok(!/\d/.test(page.coreVersion), `${locale}: ${page.coreVersion}`);
+    for (const line of Object.values(page.logs)) assert.ok(!/^\[[A-Z]+\]/.test(line), `${locale}: ${line}`);
+    assert.ok(!salary.includes('$') && /VND|đồng/.test(salary), `${locale}: ${salary}`);
+  }
+  assert.equal(APPLY_JOB_DEMO_PAGE_TRANSLATIONS.vi.flowUi.salaryBadge, '40–70 triệu đồng/tháng');
+  assert.equal(APPLY_JOB_DEMO_PAGE_TRANSLATIONS.en.flowUi.salaryBadge, 'VND 40–70 million / month');
 });

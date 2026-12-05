@@ -36,7 +36,7 @@ export const APPLY_JOB_DEMO_PAGE_TRANSLATIONS = {
       "resetDemo": "Reset Demo",
       "clientEmulator": "Client interface emulator",
       "flowTitle": "Identity Verification",
-      "coreVersion": "CORE v2.8",
+      "coreVersion": "Simulation",
       "riskLevel": "Risk Level",
       "trustScore": "Evidence Status",
       "systemState": "System State",
@@ -58,11 +58,11 @@ export const APPLY_JOB_DEMO_PAGE_TRANSLATIONS = {
       "runAgain": "Run Again",
       "ledgerTitle": "Secure sandbox log transactions",
       "logs": {
-        "launch": "[SYSTEM] Launched live interactive demo page: {title}",
-        "environment": "[ENVIRONMENT] Provisioning active frontend sandbox context...",
-        "instruction": "[INSTRUCTION] Follow interactive tasks in the left panel to trigger identity verification.",
-        "reset": "[SYSTEM] Reset interactive demo page: {title}",
-        "resetInstruction": "[INSTRUCTION] Follow tasks in the left panel to trigger identity verification."
+        "launch": "Opened the demo page: {title}",
+        "environment": "Getting the in-browser test environment ready...",
+        "instruction": "Follow the steps in the left panel to try the identity check.",
+        "reset": "Reset the demo page: {title}",
+        "resetInstruction": "Follow the steps in the left panel to try again."
       }
     },
     "scenario": {
@@ -79,7 +79,7 @@ export const APPLY_JOB_DEMO_PAGE_TRANSLATIONS = {
       "hiringNow": "Hiring now",
       "fullTimeBadge": "Full-time",
       "hybridBadge": "Hybrid (Ho Chi Minh City)",
-      "salaryBadge": "$2,500 - $4,000 / month",
+      "salaryBadge": "VND 40–70 million / month",
       "seniorLevelBadge": "Senior level",
       "applyWithIdentra": "Apply with Identra",
       "applyIdentraDesc": "Share your diploma from the Identra wallet. The employer checks it for real and fills in your name and degree.",
@@ -218,7 +218,7 @@ export const APPLY_JOB_DEMO_PAGE_TRANSLATIONS = {
       "resetDemo": "Reiniciar demo",
       "clientEmulator": "Emulador de interfaz del cliente",
       "flowTitle": "Verificación de identidad",
-      "coreVersion": "CORE v2.8",
+      "coreVersion": "Simulación",
       "riskLevel": "Nivel de riesgo",
       "trustScore": "Estado de las pruebas",
       "systemState": "Estado del sistema",
@@ -240,11 +240,11 @@ export const APPLY_JOB_DEMO_PAGE_TRANSLATIONS = {
       "runAgain": "Ejecutar de nuevo",
       "ledgerTitle": "Transacciones del registro seguro del sandbox",
       "logs": {
-        "launch": "[SYSTEM] Página demo interactiva iniciada: {title}",
-        "environment": "[ENVIRONMENT] Preparando el contexto activo de interfaz simulada...",
-        "instruction": "[INSTRUCTION] Sigue las tareas del panel izquierdo para activar la verificación de identidad.",
-        "reset": "[SYSTEM] Página demo interactiva reiniciada: {title}",
-        "resetInstruction": "[INSTRUCTION] Sigue las tareas del panel izquierdo para iniciar de nuevo la verificación."
+        "launch": "Se abrió la página de demostración: {title}",
+        "environment": "Preparando el entorno de prueba en el navegador...",
+        "instruction": "Sigue los pasos del panel izquierdo para probar la verificación de identidad.",
+        "reset": "Se reinició la página de demostración: {title}",
+        "resetInstruction": "Sigue los pasos del panel izquierdo para volver a probar."
       }
     },
     "scenario": {
@@ -261,7 +261,7 @@ export const APPLY_JOB_DEMO_PAGE_TRANSLATIONS = {
       "hiringNow": "Contratando ahora",
       "fullTimeBadge": "Tiempo completo",
       "hybridBadge": "Híbrido (Ciudad Ho Chi Minh)",
-      "salaryBadge": "$2,500 - $4,000 / mes",
+      "salaryBadge": "40–70 millones de VND / mes",
       "seniorLevelBadge": "Nivel sénior",
       "applyWithIdentra": "Postular con Identra",
       "applyIdentraDesc": "Comparte tu título desde la billetera Identra. El empleador lo comprueba de verdad y rellena tu nombre y tu titulación.",
@@ -400,7 +400,7 @@ export const APPLY_JOB_DEMO_PAGE_TRANSLATIONS = {
       "resetDemo": "デモをリセット",
       "clientEmulator": "クライアント画面エミュレーター",
       "flowTitle": "本人確認",
-      "coreVersion": "CORE v2.8",
+      "coreVersion": "シミュレーション",
       "riskLevel": "リスクレベル",
       "trustScore": "証拠の状態",
       "systemState": "システム状態",
@@ -422,11 +422,11 @@ export const APPLY_JOB_DEMO_PAGE_TRANSLATIONS = {
       "runAgain": "もう一度実行",
       "ledgerTitle": "安全なSandboxログ取引",
       "logs": {
-        "launch": "[SYSTEM] ライブインタラクティブデモを起動しました: {title}",
-        "environment": "[ENVIRONMENT] アクティブなフロントエンドSandbox環境を準備中...",
-        "instruction": "[INSTRUCTION] 左側パネルのタスクを実行して本人確認を開始してください。",
-        "reset": "[SYSTEM] インタラクティブデモをリセットしました: {title}",
-        "resetInstruction": "[INSTRUCTION] 左側パネルのタスクを実行して本人確認を再開してください。"
+        "launch": "デモページを開きました: {title}",
+        "environment": "ブラウザ内のテスト環境を準備しています...",
+        "instruction": "左側のパネルの手順に沿って、本人確認を試してください。",
+        "reset": "デモページをリセットしました: {title}",
+        "resetInstruction": "左側のパネルの手順に沿って、もう一度試してください。"
       }
     },
     "scenario": {
@@ -443,7 +443,7 @@ export const APPLY_JOB_DEMO_PAGE_TRANSLATIONS = {
       "hiringNow": "募集中",
       "fullTimeBadge": "フルタイム",
       "hybridBadge": "ハイブリッド（ホーチミン市）",
-      "salaryBadge": "$2,500 - $4,000 / 月",
+      "salaryBadge": "月 4,000万〜7,000万 VND",
       "seniorLevelBadge": "シニアレベル",
       "applyWithIdentra": "Identraで応募",
       "applyIdentraDesc": "Identra ウォレットから卒業証書を共有してください。採用企業が実際に確認し、氏名と学位を入力します。",
@@ -582,7 +582,7 @@ export const APPLY_JOB_DEMO_PAGE_TRANSLATIONS = {
       "resetDemo": "Demo zurücksetzen",
       "clientEmulator": "Emulator der Kundenoberfläche",
       "flowTitle": "Identitätsverifizierung",
-      "coreVersion": "CORE v2.8",
+      "coreVersion": "Simulation",
       "riskLevel": "Risikostufe",
       "trustScore": "Nachweisstatus",
       "systemState": "Systemstatus",
@@ -604,11 +604,11 @@ export const APPLY_JOB_DEMO_PAGE_TRANSLATIONS = {
       "runAgain": "Erneut ausführen",
       "ledgerTitle": "Sichere Sandbox-Logtransaktionen",
       "logs": {
-        "launch": "[SYSTEM] Live-interaktive Demo-Seite gestartet: {title}",
-        "environment": "[ENVIRONMENT] Aktiver Frontend-Sandbox-Kontext wird bereitgestellt...",
-        "instruction": "[INSTRUCTION] Folgen Sie den Aufgaben im linken Bereich, um die Identitätsverifizierung auszulösen.",
-        "reset": "[SYSTEM] Interaktive Demo-Seite zurückgesetzt: {title}",
-        "resetInstruction": "[INSTRUCTION] Folgen Sie den Aufgaben im linken Bereich, um die Verifizierung erneut zu starten."
+        "launch": "Demo-Seite geöffnet: {title}",
+        "environment": "Die Testumgebung im Browser wird vorbereitet...",
+        "instruction": "Folgen Sie den Schritten im linken Bereich, um die Identitätsprüfung auszuprobieren.",
+        "reset": "Demo-Seite zurückgesetzt: {title}",
+        "resetInstruction": "Folgen Sie den Schritten im linken Bereich, um es erneut zu versuchen."
       }
     },
     "scenario": {
@@ -625,7 +625,7 @@ export const APPLY_JOB_DEMO_PAGE_TRANSLATIONS = {
       "hiringNow": "Jetzt offen",
       "fullTimeBadge": "Vollzeit",
       "hybridBadge": "Hybrid (Ho-Chi-Minh-Stadt)",
-      "salaryBadge": "$2.500 - $4.000 / Monat",
+      "salaryBadge": "40–70 Mio. VND / Monat",
       "seniorLevelBadge": "Senior-Level",
       "applyWithIdentra": "Mit Identra bewerben",
       "applyIdentraDesc": "Teilen Sie Ihr Zeugnis aus der Identra-Wallet. Der Arbeitgeber prüft es wirklich und übernimmt Name und Abschluss.",
@@ -764,7 +764,7 @@ export const APPLY_JOB_DEMO_PAGE_TRANSLATIONS = {
       "resetDemo": "Đặt lại demo",
       "clientEmulator": "Khung mô phỏng hồ sơ",
       "flowTitle": "Tiến trình xác minh hồ sơ",
-      "coreVersion": "CORE v2.8",
+      "coreVersion": "Bản mô phỏng",
       "riskLevel": "Mức rủi ro",
       "trustScore": "Trạng thái bằng chứng",
       "systemState": "Trạng thái hệ thống",
@@ -786,11 +786,11 @@ export const APPLY_JOB_DEMO_PAGE_TRANSLATIONS = {
       "runAgain": "Chạy lại",
       "ledgerTitle": "Nhật ký tiến trình mô phỏng",
       "logs": {
-        "launch": "[SYSTEM] Đã khởi chạy trang demo tương tác trực tiếp: {title}",
-        "environment": "[ENVIRONMENT] Đang thiết lập ngữ cảnh giao diện mô phỏng...",
-        "instruction": "[INSTRUCTION] Thực hiện tác vụ ở khung bên trái để kích hoạt xác minh danh tính.",
-        "reset": "[SYSTEM] Đã đặt lại trang demo tương tác: {title}",
-        "resetInstruction": "[INSTRUCTION] Thực hiện tác vụ ở khung bên trái để bắt đầu lại."
+        "launch": "Đã mở trang demo: {title}",
+        "environment": "Đang chuẩn bị môi trường thử ngay trên trình duyệt...",
+        "instruction": "Làm theo các bước ở khung bên trái để thử xác minh danh tính.",
+        "reset": "Đã đặt lại trang demo: {title}",
+        "resetInstruction": "Làm theo các bước ở khung bên trái để thử lại."
       }
     },
     "scenario": {
@@ -807,7 +807,7 @@ export const APPLY_JOB_DEMO_PAGE_TRANSLATIONS = {
       "hiringNow": "Đang tuyển",
       "fullTimeBadge": "Toàn thời gian",
       "hybridBadge": "Kết hợp (TP. HCM)",
-      "salaryBadge": "$2,500 - $4,000 / tháng",
+      "salaryBadge": "40–70 triệu đồng/tháng",
       "seniorLevelBadge": "Cấp cao",
       "applyWithIdentra": "Ứng tuyển bằng Identra",
       "applyIdentraDesc": "Chia sẻ bằng tốt nghiệp từ ví Identra. Nhà tuyển dụng kiểm tra thật và điền sẵn họ tên, bằng cấp cho bạn.",

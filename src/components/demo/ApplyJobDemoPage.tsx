@@ -1643,13 +1643,13 @@ export default function ApplyJobDemoPage({ onBackToList }: ApplyJobDemoPageProps
                     : log.values ?? {};
                   const localizedText = formatText(template, values);
                   const prefixes: Record<ApplyJobLogType, string> = {
-                    system: '[SYSTEM]',
+                    system: '',
                     action: '[ACTION]',
                     data: '[DATA]',
                     ok: '[OK]',
                     processing: '[PROCESSING]',
                   };
-                  const displayText = /^\[[A-Z]+\]/.test(localizedText)
+                  const displayText = /^\[[A-Z]+\]/.test(localizedText) || !prefixes[log.type]
                     ? localizedText
                     : `${prefixes[log.type]} ${localizedText}`;
                   let color = 'text-slate-300';

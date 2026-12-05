@@ -15,6 +15,8 @@ export interface DiplomaGuidedDemoPageCopy {
   realLabel: string;
   title: string;
   intro: string;
+  /** Shortcut under the intro: scrolls to the sign-in button. */
+  startShortcut: string;
   noAppTitle: string;
   noAppBody: string;
   stepperLabel: string;
@@ -89,6 +91,8 @@ export interface DiplomaGuidedDemoPageCopy {
   diplomaRow: string;
   noDiplomaListed: string;
   revokedNote: string;
+  /** The last point of the revoke dialog in the guided demo (the school portal's own sentence promises a new diploma in the wallet). */
+  revokeLastPoint: string;
   employerAgainTitle: string;
   employerAgainBody: string;
   verifyAgain: string;
@@ -100,6 +104,8 @@ export interface DiplomaGuidedDemoPageCopy {
   notices: Record<GuidedNotice, { title: string; body: string }>;
   restart: string;
   restartConfirmHint: string;
+  /** Step 1, the school sent the diploma but the wallet does not have it: the way out. */
+  walletMissedHint: string;
   // The end
   endTitle: string;
   endPoints: readonly string[];
@@ -171,6 +177,7 @@ const vi: DiplomaGuidedDemoPageCopy = {
   ],
   organisationSide: 'Phía tổ chức',
   walletSide: 'Ví của bạn',
+  startShortcut: 'Bắt đầu: đăng nhập bằng tài khoản mẫu',
   signInSample: 'Đăng nhập bằng tài khoản mẫu',
   signingIn: 'Đang đăng nhập…',
   signInProblems: {
@@ -276,6 +283,8 @@ const vi: DiplomaGuidedDemoPageCopy = {
   },
   restart: 'Làm lại từ đầu',
   restartConfirmHint: 'Ví thử sẽ được làm trống và bạn đăng nhập lại từ bước 1.',
+  walletMissedHint: 'Ví không nhận được bằng? Làm lại để xin mã mới.',
+  revokeLastPoint: 'Chỉ bản này bị thu hồi. Sau đó bạn có thể làm lại demo để nhận một bằng mới.',
   endTitle: 'Bạn vừa thấy gì',
   endPoints: [
     'Trường cấp bằng có chữ ký số vào ví của bạn. Bằng nằm trong ví của bạn, không cần hỏi lại trường mỗi lần dùng.',
@@ -292,7 +301,7 @@ const vi: DiplomaGuidedDemoPageCopy = {
     label: 'Ví nhận ra trường bằng cách nào',
     x509: 'Danh sách của Identra',
     certnet: 'CertNet (thử nghiệm)',
-    hint: 'Mỗi cách dùng một trường mẫu riêng. Đổi cách thì demo làm lại từ đầu.',
+    hint: 'CertNet là sổ đăng ký nơi cấp giấy tờ đang thử nghiệm, thay cho danh sách của Identra. Mỗi cách dùng một trường mẫu riêng. Đổi cách thì demo làm lại từ đầu.',
   },
   certnetRun: {
     receiveInstructions: [
@@ -369,6 +378,7 @@ const en: DiplomaGuidedDemoPageCopy = {
   ],
   organisationSide: 'The organisation\'s side',
   walletSide: 'Your wallet',
+  startShortcut: 'Start: sign in with a sample account',
   signInSample: 'Sign in with a sample account',
   signingIn: 'Signing in…',
   signInProblems: {
@@ -474,6 +484,8 @@ const en: DiplomaGuidedDemoPageCopy = {
   },
   restart: 'Start again',
   restartConfirmHint: 'The trial wallet is emptied and you sign in again at step 1.',
+  walletMissedHint: 'The wallet did not get the diploma? Start again to ask for a new code.',
+  revokeLastPoint: 'Only this copy is revoked. Afterwards you can run the demo again to receive a new diploma.',
   endTitle: 'What you just saw',
   endPoints: [
     'The university put a digitally signed diploma into your wallet. It stays with you; nobody has to ask the university each time it is used.',
@@ -490,7 +502,7 @@ const en: DiplomaGuidedDemoPageCopy = {
     label: 'How the wallet recognises the university',
     x509: 'Identra\'s list',
     certnet: 'CertNet (trial)',
-    hint: 'Each way uses its own sample university. Switching starts the demo again.',
+    hint: 'CertNet is a register of document issuers being trialled, instead of Identra\'s list. Each way uses its own sample university. Switching starts the demo again.',
   },
   certnetRun: {
     receiveInstructions: [

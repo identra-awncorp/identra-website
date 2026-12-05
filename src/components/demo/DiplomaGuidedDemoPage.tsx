@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, ArrowRight, Briefcase, CheckCircle2, Clock, Download, GraduationCap, Info, Loader2, RefreshCw, RotateCcw, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, Briefcase, CheckCircle2, Clock, Download, GraduationCap, Info, Loader2, RefreshCw, RotateCcw, Wallet } from 'lucide-react';
 import { createVerifierClient, serverClockOffset, type SessionResult } from '@identra/sdk-client';
 import rootCa from 'virtual:identra-root-ca';
 import { useLanguage } from '../../context/LanguageContext';
@@ -196,6 +196,7 @@ function ReceiveSignedIn({
   walletBusy,
   onSessionExpired,
   onHandoff,
+  onRestart,
 }: {
   session: StudentSession;
   copy: DiplomaGuidedDemoPageCopy;
@@ -203,6 +204,7 @@ function ReceiveSignedIn({
   walletBusy: boolean;
   onSessionExpired: () => void;
   onHandoff: (offerUri: string) => void;
+  onRestart: () => void;
 }) {
   const { offer, createOffer } = useStudentOffer(session, onSessionExpired);
   const [handedOver, setHandedOver] = useState<string | null>(null);
@@ -271,7 +273,17 @@ function ReceiveSignedIn({
 
       {offer.phase === 'issued' && (
         // The school only knows it sent the diploma; whether the wallet saved it is the wallet's to say.
-        <Notice tone="info" testId="guided-offer-issued"><p>{portalCopy.issuedTitle}</p></Notice>
+        <div className="space-y-3">
+          <Notice tone="info" testId="guided-offer-issued"><p>{portalCopy.issuedTitle}</p></Notice>
+          {/* The code is spent: if the wallet ended up without the diploma, only a new run gives a new code. */}
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" onClick={onRestart} disabled={walletBusy} className={secondaryButton} data-testid="guided-restart">
+              <RotateCcw aria-hidden="true" className="h-4 w-4" />
+              {copy.restart}
+            </button>
+            <p className="type-body-sm text-slate-600">{copy.walletMissedHint}</p>
+          </div>
+        </div>
       )}
 
       {(offer.phase === 'expired' || offer.phase === 'error') && (
@@ -587,7 +599,7 @@ function RevokeOnSchoolSide({
           subtitle={fill(copy.diplomaRow, { time: formatTime(revoke.state.target.issuedAt), date: formatDate(revoke.state.target.issuedAt) })}
           body={(
             <ul className="type-body list-disc space-y-1.5 rounded-2xl bg-rose-50 py-3 pl-9 pr-4 text-rose-900">
-              {portalCopy.revokePoints.map((point) => <li key={point}>{point}</li>)}
+              {[...portalCopy.revokePoints.slice(0, 2), copy.revokeLastPoint].map((point) => <li key={point}>{point}</li>)}
             </ul>
           )}
           confirmLabel={portalCopy.revokeConfirm}
@@ -690,11 +702,16 @@ export default function DiplomaGuidedDemoPage() {
 
   useEffect(() => () => signInController.current?.abort(), []);
 
-  /** It is `actor`'s turn: on a phone, show that actor's tab and bring the work area into view. */
+  /** It is `actor`'s turn: on a phone, show that actor's tab and bring that actor's block (result, next button) into view. */
   const turnTo = useCallback((actor: Actor) => {
     setTurn(actor);
     setMobileTab(actor);
-    if (isNarrow()) window.requestAnimationFrame(() => workAreaRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }));
+    if (isNarrow()) {
+      window.requestAnimationFrame(() => {
+        const block = actor === 'wallet' ? document.getElementById('demo-wallet') : document.querySelector(`[data-testid="guided-actor-${actor}"]`);
+        (block ?? workAreaRef.current)?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+      });
+    }
   }, []);
 
   const onSessionExpired = useCallback(() => {
@@ -806,6 +823,14 @@ export default function DiplomaGuidedDemoPage() {
   }, [run, stateRun]);
 
 
+  /** The shortcut under the intro: the explanations stay first, this takes the visitor to the sign-in button. */
+  const startHere = () => {
+    const button = document.querySelector<HTMLElement>('[data-testid="guided-signin"]');
+    if (!button) return;
+    button.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
+    button.focus({ preventScroll: true });
+  };
+
   const view = (step: GuidedStepId) => {
     dispatch({ type: 'view', position: step });
     turnTo(actorForStep(step, guided));
@@ -896,6 +921,7 @@ export default function DiplomaGuidedDemoPage() {
               walletBusy={walletBusy}
               onSessionExpired={onSessionExpired}
               onHandoff={(text) => handoff('offer', text)}
+              onRestart={restart}
             />
           ) : signInBlock}
         </div>
@@ -1020,6 +1046,12 @@ export default function DiplomaGuidedDemoPage() {
             </p>
             <h1 id="guided-title" tabIndex={-1} className="type-page-title text-balance text-[#0F1E36] focus:outline-none">{copy.title}</h1>
             <p className="type-lead max-w-3xl text-slate-700">{copy.intro}</p>
+            {!portal && !guided.received && (
+              <button type="button" onClick={startHere} className={primaryButton} data-testid="guided-start-shortcut">
+                <ArrowDown aria-hidden="true" className="h-4 w-4" />
+                {copy.startShortcut}
+              </button>
+            )}
           </div>
           <div className="rounded-3xl bg-[#E2E6FF] p-5 lg:col-span-4">
             <p className="type-card-title-sm text-[#0F1E36]">{copy.noAppTitle}</p>
@@ -1115,7 +1147,7 @@ export default function DiplomaGuidedDemoPage() {
               {(['school', 'employer'] as const).map((actor) => {
                 const side = actor === 'school' ? schoolSide : employerSide;
                 return (
-                  <div key={actor} className={`${actorClass(actor)} ${side ? 'mt-5 first:mt-0' : ''}`} data-testid={`guided-actor-${actor}`}>
+                  <div key={actor} className={`${actorClass(actor)} scroll-mt-4 ${side ? 'mt-5 first:mt-0' : ''}`} data-testid={`guided-actor-${actor}`}>
                     {side ?? <p className="type-body rounded-2xl bg-slate-100 px-4 py-6 text-center text-slate-600 lg:hidden">{copy.notThisStep[actor]}</p>}
                   </div>
                 );
@@ -1179,7 +1211,7 @@ export default function DiplomaGuidedDemoPage() {
         )}
       </div>
 
-      <nav aria-label={copy.tabsLabel} className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 lg:hidden" data-testid="guided-tabs">
+      <nav aria-label={copy.tabsLabel} className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 lg:hidden" data-testid="guided-tabs">
         <div className="mx-auto grid max-w-md grid-cols-3 gap-1" role="tablist">
           {(['school', 'employer', 'wallet'] as const).map((actor) => {
             const Icon = actor === 'school' ? GraduationCap : actor === 'employer' ? Briefcase : Wallet;

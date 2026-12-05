@@ -7,6 +7,7 @@
 // the employer's check passed, the school revoked it, the next check failed at the status step or the
 // wallet refused), never on a click alone.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { CERTNET_CONFIG } from '../src/identra/config';
 import {
@@ -274,4 +275,19 @@ test('LG-11: step 3 text: the wallet warns that the diploma was revoked and does
   assert.ok(!vi.revokedNote.includes('chưa biết'), 'the wallet is no longer said not to know');
   const en = DIPLOMA_GUIDED_DEMO_PAGE_TRANSLATIONS.en.steps.revoke.instructions.join(' ');
   assert.ok(/warns that it was revoked, before anything is sent/.test(en) && /The wallet does not send a revoked diploma\. If you press “Share” before the wallet has finished checking, the employer refuses it/.test(en));
+});
+
+test('UX-007, UX-015, UX-029, UX-031, UX-033: the start shortcut, the way out at step 1, the CertNet sentence on the switch, an opaque tab bar, no promise of a new diploma in the wallet', () => {
+  const page = readFileSync(new URL('../src/components/demo/DiplomaGuidedDemoPage.tsx', import.meta.url), 'utf8');
+  assert.ok(page.includes('data-testid="guided-start-shortcut"'), 'UX-007');
+  assert.match(page, /testId="guided-offer-issued"[\s\S]{0,600}data-testid="guided-restart"/, 'UX-015: restart sits with the "sent to your wallet" notice');
+  assert.ok(!page.includes('bg-white/95'), 'UX-031');
+  for (const locale of ['vi', 'en'] as const) {
+    const copy = DIPLOMA_GUIDED_DEMO_PAGE_TRANSLATIONS[locale];
+    assert.ok(copy.startShortcut && copy.walletMissedHint, `${locale}: shortcut and way out`);
+    assert.ok(/sổ đăng ký|register/.test(copy.runSwitch.hint) && copy.runSwitch.hint.includes('CertNet'), `${locale}: UX-029`);
+    assert.ok(!/một bằng mới vào ví|new diploma in your wallet/.test(copy.revokeLastPoint), `${locale}: UX-033`);
+  }
+  assert.equal(DIPLOMA_GUIDED_DEMO_PAGE_TRANSLATIONS.vi.walletMissedHint, 'Ví không nhận được bằng? Làm lại để xin mã mới.');
+  assert.equal(DIPLOMA_GUIDED_DEMO_PAGE_TRANSLATIONS.vi.revokeLastPoint, 'Chỉ bản này bị thu hồi. Sau đó bạn có thể làm lại demo để nhận một bằng mới.');
 });

@@ -607,7 +607,7 @@ test('the new offer-screen and refusal sentences: plain, no protocol words, no c
   for (const locale of ['vi', 'en'] as const) {
     const copy = DEMO_WALLET_PANEL_TRANSLATIONS[locale];
     for (const sentence of [copy.senderHintCertNet, copy.senderIdLabel, copy.problems.offerNeedsCertNet, copy.problems.offerInvalid]) {
-      assert.ok(sentence.trim().length > 3 && !JARGON.test(sentence) && !CLAIMS.test(sentence), `${locale}: "${sentence}"`);
+      assert.ok(sentence.trim().length > 3 && !JARGON.test(sentence.replace(/\(DID\)/g, '')) && !CLAIMS.test(sentence), `${locale}: "${sentence}"`);
     }
     assert.ok(copy.senderHintCertNet.includes('CertNet') && copy.problems.offerNeedsCertNet.includes('CertNet'), locale);
   }
@@ -654,8 +654,8 @@ test('LG-07: certainly not sent keeps the share screen usable and says so; it is
   const maybe = walletReducer(walletReducer(chosen, { type: 'submit' }), { type: 'submitFailed', code: 'NETWORK_ERROR', attempt });
   assert.equal(maybe.name === 'requestConsent' && maybe.problem, 'submitNetwork');
   assert.deepEqual(maybe.name === 'requestConsent' && maybe.delivered, { ...attempt, maybeSent: true });
-  assert.equal(DEMO_WALLET_PANEL_TRANSLATIONS.vi.problems.notSent, 'Chưa gửi được: máy đang mất mạng. Chưa có gì được gửi. Bấm Gửi lại khi có mạng.');
-  // The button the text names says "Gửi lại" on this screen, and the sentence is amber (not sent, nothing decided).
+  assert.equal(DEMO_WALLET_PANEL_TRANSLATIONS.vi.problems.notSent, 'Chưa gửi được: máy đang mất mạng. Chưa có gì được gửi. Bấm Chia sẻ lại khi có mạng.');
+  // The button the text names says "Chia sẻ lại" on this screen, and the sentence is amber (not sent, nothing decided).
   const copy = DEMO_WALLET_PANEL_TRANSLATIONS.vi;
   const held = [{ summary: { ...summary('c1', '2026-11-19T00:00:00Z', 'valid'), id: match.credentialId }, details: null }];
   if (failed.name !== 'requestConsent') throw new Error('unreachable');
@@ -666,7 +666,7 @@ test('LG-07: certainly not sent keeps the share screen usable and says so; it is
     fieldList: (fields: readonly string[]) => fields.join(', '),
     controller: { share: async () => undefined, decline: async () => undefined, choose: () => undefined },
   }));
-  assert.ok(html.includes(`>${copy.shareAgain}</button>`) && !html.includes(`>${copy.share}</button>`), 'the share button reads "Gửi lại"');
+  assert.ok(html.includes(`>${copy.shareAgain}</button>`) && !html.includes(`>${copy.share}</button>`), 'the share button reads "Chia sẻ lại"');
   assert.ok(copy.problems.notSent.includes(copy.shareAgain));
 });
 

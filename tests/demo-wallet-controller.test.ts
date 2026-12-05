@@ -778,7 +778,7 @@ test('LG-11: a document the issuer revoked meanwhile is warned about before anyt
   assert.equal(view.blocked, 'revoked');
   assert.equal(view.match?.credentialId, 'c1', 'still shown');
   assert.deepEqual(events, [{ type: 'presentationBlocked', itemId: 2, status: 'revoked' }], 'the page is told once');
-  assert.equal(W.vi.blocked.revoked, 'Bằng này đã bị nơi cấp thu hồi. Bên yêu cầu sẽ từ chối nếu bạn gửi, nên ví không gửi đi.');
+  assert.equal(W.vi.blocked.revoked, 'Bằng này đã bị nơi cấp thu hồi. Bên kiểm tra sẽ từ chối nếu bạn gửi, nên ví không gửi đi.');
   assert.match(W.vi.blocked.suspended, /^Bằng này đang bị nơi cấp tạm dừng\./);
   assert.match(W.en.blocked.revoked, /revoked this diploma/);
 });

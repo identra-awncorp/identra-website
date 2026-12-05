@@ -320,3 +320,25 @@ test('the CertNet note under an employer result says how the issuer is looked up
     assert.ok(textOf(amber).includes(copy.certnetNote), `${locale}: the note under "could not be checked right now"`);
   }
 });
+
+// UX-008: a failed chain says who could not be confirmed, not that the signer is missing from a list.
+test('a failed signer group caused by the certificate chain does not talk about the list', () => {
+  for (const locale of LOCALES) {
+    const group = render(X509_CASES.chainUntrusted!, locale).match(/data-group="signer"[^>]*>.*?<\/li>/s)?.[0] ?? '';
+    const text = textOf(group);
+    assert.ok(text.includes(T[locale].groups.signerUnconfirmed), `${locale}: ${text}`);
+    assert.ok(!text.includes(T[locale].groups.signer), locale);
+  }
+  const untrusted = textOf(render(X509_CASES.issuerNotTrusted!).match(/data-group="signer"[^>]*>.*?<\/li>/s)?.[0] ?? '');
+  assert.ok(untrusted.includes(T.vi.groups.signer), 'an issuer missing from the list still says so');
+  assert.match(T.vi.groups.signerUnconfirmed, /Chưa xác nhận được ai đã ký/);
+});
+
+// UX-028: a <dl> holds only <div>/<dt>/<dd>: the notes under the details are paragraphs after it.
+test('the result details list has no paragraph as a direct child', () => {
+  for (const result of [didSuccess, ...Object.values(X509_CASES)]) {
+    for (const dl of render(result).match(/<dl\b.*?<\/dl>/gs) ?? []) {
+      assert.ok(!/<p\b/.test(dl.replace(/<dd\b.*?<\/dd>/gs, '')), dl.slice(0, 200));
+    }
+  }
+});

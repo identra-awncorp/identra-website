@@ -65,7 +65,7 @@ export interface ApplyJobVerifierDialogCopy {
   touchNoApp: string;
   checksTitle: string;
   groupsTitle: string;
-  groups: { signer: string; signerNamed: string; signerCertNet: string; signerCertNetNamed: string; unchanged: string; valid: string; holder: string };
+  groups: { signer: string; signerUnconfirmed: string; signerNamed: string; signerCertNet: string; signerCertNetNamed: string; unchanged: string; valid: string; holder: string };
   groupNotChecked: string;
   showDetails: string;
   hideDetails: string;
@@ -150,7 +150,7 @@ const vi: ApplyJobVerifierDialogCopy = {
   touchNoApp: 'Trên điện thoại này: bấm Mở trong ví Identra nếu đã cài ứng dụng, hoặc dùng ví thử trên web.',
   checksTitle: 'Các bước kiểm tra',
   groupsTitle: 'Kết quả kiểm tra',
-  groups: { signer: 'Nơi ký có trong danh sách tổ chức được công nhận', signerNamed: 'Ai ký: {issuer}, có trong danh sách được công nhận', signerCertNet: 'Nơi ký được công nhận trên CertNet', signerCertNetNamed: 'Ai ký: {issuer}, được công nhận trên CertNet', unchanged: 'Không bị sửa từ khi cấp', valid: 'Còn hiệu lực, chưa bị thu hồi', holder: 'Đúng người giữ bằng gửi, cho đúng lần hỏi này' },
+  groups: { signer: 'Nơi ký có trong danh sách tổ chức được công nhận', signerUnconfirmed: 'Chưa xác nhận được ai đã ký', signerNamed: 'Ai ký: {issuer}, có trong danh sách được công nhận', signerCertNet: 'Nơi ký được công nhận trên CertNet', signerCertNetNamed: 'Ai ký: {issuer}, được công nhận trên CertNet', unchanged: 'Không bị sửa từ khi cấp', valid: 'Còn hiệu lực, chưa bị thu hồi', holder: 'Đúng người giữ bằng gửi, cho đúng lần hỏi này' },
   groupNotChecked: 'Chưa kiểm',
   showDetails: 'Xem {count} bước chi tiết',
   hideDetails: 'Ẩn các bước chi tiết',
@@ -310,7 +310,7 @@ const en: ApplyJobVerifierDialogCopy = {
   touchNoApp: 'On this phone: tap Open in the Identra wallet if you have the app, or use the trial wallet on the web.',
   checksTitle: 'Checks',
   groupsTitle: 'Result of the checks',
-  groups: { signer: 'The signer is on the list of recognised organisations', signerNamed: 'Signed by {issuer}, on the list of recognised organisations', signerCertNet: 'The signer is recognised on CertNet', signerCertNetNamed: 'Signed by {issuer}, recognised on CertNet', unchanged: 'Not changed since it was issued', valid: 'Still valid, not revoked', holder: 'Sent by the holder, for this very request' },
+  groups: { signer: 'The signer is on the list of recognised organisations', signerUnconfirmed: 'Could not confirm who signed it', signerNamed: 'Signed by {issuer}, on the list of recognised organisations', signerCertNet: 'The signer is recognised on CertNet', signerCertNetNamed: 'Signed by {issuer}, recognised on CertNet', unchanged: 'Not changed since it was issued', valid: 'Still valid, not revoked', holder: 'Sent by the holder, for this very request' },
   groupNotChecked: 'Not checked',
   showDetails: 'See the {count} detailed checks',
   hideDetails: 'Hide the detailed checks',
@@ -470,7 +470,7 @@ const es: ApplyJobVerifierDialogCopy = {
   touchNoApp: 'En este teléfono: toca Abrir en la billetera Identra si tienes la app, o usa la billetera de prueba en la web.',
   checksTitle: 'Comprobaciones',
   groupsTitle: 'Resultado de las comprobaciones',
-  groups: { signer: 'El firmante está en la lista de organizaciones reconocidas', signerNamed: 'Firmado por {issuer}, en la lista de organizaciones reconocidas', signerCertNet: 'El firmante está reconocido en CertNet', signerCertNetNamed: 'Firmado por {issuer}, reconocido en CertNet', unchanged: 'Sin cambios desde que se emitió', valid: 'Sigue vigente, no revocado', holder: 'Enviado por su titular, para esta misma solicitud' },
+  groups: { signer: 'El firmante está en la lista de organizaciones reconocidas', signerUnconfirmed: 'No se pudo confirmar quién firmó', signerNamed: 'Firmado por {issuer}, en la lista de organizaciones reconocidas', signerCertNet: 'El firmante está reconocido en CertNet', signerCertNetNamed: 'Firmado por {issuer}, reconocido en CertNet', unchanged: 'Sin cambios desde que se emitió', valid: 'Sigue vigente, no revocado', holder: 'Enviado por su titular, para esta misma solicitud' },
   groupNotChecked: 'No comprobado',
   showDetails: 'Ver las {count} comprobaciones detalladas',
   hideDetails: 'Ocultar las comprobaciones detalladas',
@@ -630,7 +630,7 @@ const ja: ApplyJobVerifierDialogCopy = {
   touchNoApp: 'このスマートフォンでは、アプリをインストール済みなら「Identra ウォレットで開く」をタップするか、ウェブのお試しウォレットを使ってください。',
   checksTitle: '確認項目',
   groupsTitle: '確認の結果',
-  groups: { signer: '署名者は認定組織リストに載っている', signerNamed: '{issuer} が署名し、認定組織リストに載っている', signerCertNet: '署名者は CertNet で認定されている', signerCertNetNamed: '{issuer} が署名し、CertNet で認定されている', unchanged: '発行後に改ざんされていない', valid: '有効で、失効していない', holder: '本人が、この依頼のために送った' },
+  groups: { signer: '署名者は認定組織リストに載っている', signerUnconfirmed: '誰が署名したかを確認できなかった', signerNamed: '{issuer} が署名し、認定組織リストに載っている', signerCertNet: '署名者は CertNet で認定されている', signerCertNetNamed: '{issuer} が署名し、CertNet で認定されている', unchanged: '発行後に改ざんされていない', valid: '有効で、失効していない', holder: '本人が、この依頼のために送った' },
   groupNotChecked: '未確認',
   showDetails: '{count} 件の詳細を見る',
   hideDetails: '詳細を閉じる',
@@ -790,7 +790,7 @@ const de: ApplyJobVerifierDialogCopy = {
   touchNoApp: 'Auf diesem Smartphone: Tippen Sie auf „In der Identra-Wallet öffnen“, wenn die App installiert ist, oder nutzen Sie die Test-Wallet im Web.',
   checksTitle: 'Prüfungen',
   groupsTitle: 'Ergebnis der Prüfungen',
-  groups: { signer: 'Der Unterzeichner steht auf der Liste anerkannter Organisationen', signerNamed: 'Signiert von {issuer}, auf der Liste anerkannter Organisationen', signerCertNet: 'Der Unterzeichner ist bei CertNet anerkannt', signerCertNetNamed: 'Signiert von {issuer}, bei CertNet anerkannt', unchanged: 'Seit der Ausstellung unverändert', valid: 'Weiterhin gültig, nicht widerrufen', holder: 'Vom Inhaber gesendet, für genau diese Anfrage' },
+  groups: { signer: 'Der Unterzeichner steht auf der Liste anerkannter Organisationen', signerUnconfirmed: 'Wer unterzeichnet hat, konnte nicht bestätigt werden', signerNamed: 'Signiert von {issuer}, auf der Liste anerkannter Organisationen', signerCertNet: 'Der Unterzeichner ist bei CertNet anerkannt', signerCertNetNamed: 'Signiert von {issuer}, bei CertNet anerkannt', unchanged: 'Seit der Ausstellung unverändert', valid: 'Weiterhin gültig, nicht widerrufen', holder: 'Vom Inhaber gesendet, für genau diese Anfrage' },
   groupNotChecked: 'Nicht geprüft',
   showDetails: 'Die {count} Einzelprüfungen ansehen',
   hideDetails: 'Einzelprüfungen ausblenden',

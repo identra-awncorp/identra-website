@@ -230,9 +230,9 @@ export function ApplyJobVerifierResult({
             <IdentraOrganisationName maToChuc={SAMPLE_VERIFIER_ORGANISATION} serverName={verifierName} language={language} />
           </dd>
         </div>
-        {certnet && !issuerDid && <p className="type-body-sm text-slate-600 sm:col-span-2" data-testid="verifier-certnet-note">{copy.certnetNote}</p>}
-        {checkedAt && <p className="type-body-sm text-slate-600 sm:col-span-2">{fill(copy.checkedAt, { time: checkedAt })}</p>}
       </dl>
+      {certnet && !issuerDid && <p className="type-body-sm text-slate-600" data-testid="verifier-certnet-note">{copy.certnetNote}</p>}
+      {checkedAt && <p className="type-body-sm text-slate-600">{fill(copy.checkedAt, { time: checkedAt })}</p>}
 
       <section aria-labelledby="apply-job-verifier-groups" className="space-y-2" data-testid="verifier-check-groups">
         <h3 id="apply-job-verifier-groups" className="type-card-title-sm text-slate-900">{copy.groupsTitle}</h3>
@@ -248,7 +248,7 @@ export function ApplyJobVerifierResult({
                 {group.outcome === 'passed' ? <Check className="h-4 w-4" strokeWidth={3} /> : group.outcome === 'failed' ? <X className="h-4 w-4" strokeWidth={3} /> : group.outcome === 'unchecked' ? <CloudOff className="h-4 w-4" /> : <Minus className="h-4 w-4" />}
               </span>
               <p className={`type-body min-w-0 ${group.outcome === 'failed' ? 'font-semibold text-rose-900' : 'text-slate-900'} [overflow-wrap:anywhere]`}>
-                {group.id === 'signer' ? signerLine : copy.groups[group.id]}
+                {group.id === 'signer' ? (group.outcome === 'failed' && group.rows.some((row) => row.outcome === 'failed' && row.labelKey === 'certificate_chain') ? copy.groups.signerUnconfirmed : signerLine) : copy.groups[group.id]}
                 <span className="sr-only">
                   {': '}
                   {group.outcome === 'passed' ? copy.checkPassed : group.outcome === 'failed' ? copy.checkFailed : copy.groupNotChecked}

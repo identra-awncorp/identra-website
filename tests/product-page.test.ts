@@ -126,7 +126,7 @@ test('verified: green panel, three green steps with who signed, the past-tense d
   assert.deepEqual([verdict.verdict, verdict.tone, verdict.title, verdict.body], ['verified', 'positive', vi.verifiedTitle, vi.verifiedBody]);
   assert.match(verdict.className, /\bbg-emerald-700\b/);
   const steps = stepsOf(html);
-  assert.deepEqual(steps.map((s) => [s.title, s.pill, s.message]), [['Sản xuất', 'Đã kiểm chứng', null], ['Kiểm định', 'Đã kiểm chứng', null], ['Phân phối', 'Đã kiểm chứng', null]]);
+  assert.deepEqual(steps.map((s) => [s.title, s.pill, s.message]), [['Sản xuất', 'Hợp lệ', null], ['Kiểm định', 'Hợp lệ', null], ['Phân phối', 'Hợp lệ', null]]);
   for (const step of steps) assert.match(step.marker, /\bbg-emerald-600\b/);
   assert.ok(!RED.test(html), 'nothing red on a verified page');
   assert.ok(html.includes('Công ty Sản xuất Mẫu (DEMO)'));
@@ -166,11 +166,11 @@ test('a revoked step is red with a red marker, still names who signed it, and is
   assert.deepEqual(model.firstProblem, { stage: 'kiem_dinh', outcome: 'revoked', reasonKey: 'REVOKED' });
   const html = renderPage(model);
   const verdict = verdictOf(html);
-  assert.deepEqual([verdict.verdict, verdict.tone, verdict.title, verdict.body], ['failed', 'negative', vi.failedTitle, 'Ở công đoạn kiểm định: Bên ký đã thu hồi xác nhận này.']);
+  assert.deepEqual([verdict.verdict, verdict.tone, verdict.title, verdict.body], ['failed', 'negative', vi.failedTitle, 'Ở công đoạn kiểm định: Bên ký đã thu hồi bản ghi này.']);
   assert.match(verdict.className, /\bbg-rose-700\b/);
   assert.ok(!GREEN.test(verdict.className), 'a failed chain never gets a green panel');
   const step = stepsOf(html)[1]!;
-  assert.deepEqual([step.pill, step.message], ['Đã bị thu hồi', 'Bên ký đã thu hồi xác nhận này.']);
+  assert.deepEqual([step.pill, step.message], ['Đã thu hồi', 'Bên ký đã thu hồi bản ghi này.']);
   assert.match(step.marker, /\bbg-rose-700\b/);
   assert.ok(!GREEN.test(step.marker) && !GREEN.test(step.pillClass), 'no green on a revoked step');
   assert.ok(renderRow(model.rows[1]!).includes('Trung tâm Kiểm định Mẫu (DEMO)'));
@@ -295,7 +295,7 @@ test('H1 one status list unreachable: that step is amber "Chưa kiểm tra đư�
   const html = renderPage(model);
   assert.deepEqual([verdictOf(html).tone, verdictOf(html).body], ['neutral', vi.uncheckedStatus]);
   const step = stepsOf(html)[1]!;
-  assert.deepEqual([step.pill, step.message], ['Chưa kiểm tra được', 'Chưa kiểm tra được hiệu lực của xác nhận này.']);
+  assert.deepEqual([step.pill, step.message], ['Chưa kiểm tra được', 'Chưa kiểm tra được hiệu lực của bản ghi này.']);
   assert.ok(!RED.test(html));
   assert.match(renderRow(model.rows[1]!), /data-check="unchecked"/, 'the status check itself is amber, not a red cross');
   assert.ok(!/data-check="failed"/.test(renderRow(model.rows[1]!)));

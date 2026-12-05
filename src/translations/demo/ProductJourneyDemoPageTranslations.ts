@@ -30,22 +30,22 @@ const vi: ProductJourneyDemoPageCopy = {
   backToDemos: 'Tất cả demo',
   realLabel: 'Chạy thật trên máy chủ Identra',
   title: 'Kiểm tra hành trình của một sản phẩm',
-  intro: 'Mỗi sản phẩm mẫu mang một mã QR. Mở trang sản phẩm hoặc quét mã bằng camera điện thoại: trang tự kiểm tra từng chặng do nhà sản xuất, đơn vị kiểm định và nhà phân phối ký. Không cần ứng dụng.',
+  intro: 'Mỗi sản phẩm mẫu mang một mã QR. Mở trang sản phẩm hoặc quét mã bằng camera điện thoại: trang tự kiểm tra từng công đoạn do nhà sản xuất, đơn vị kiểm định và nhà phân phối ký. Không cần ứng dụng.',
   browserTitle: 'Việc kiểm tra chạy trên máy của bạn',
-  browserBody: 'Trình duyệt của bạn tải các bản ghi có chữ ký và danh sách đơn vị được Identra công nhận, rồi tự kiểm tra; không phải tin vào lời của một máy chủ nào.',
+  browserBody: 'Trình duyệt của bạn tải các bản ghi có chữ ký và danh sách bên ký được Identra công nhận, rồi tự kiểm tra; không phải tin vào lời của một máy chủ nào.',
   listTitle: 'Bốn sản phẩm mẫu để mở',
   products: [
     {
-      title: 'Đủ ba chặng',
-      lookFor: 'Cả ba chặng sản xuất, kiểm định, phân phối đều được đánh dấu hợp lệ: chữ ký khớp và bên ký được công nhận cho đúng chặng của mình.',
+      title: 'Đủ ba công đoạn',
+      lookFor: 'Cả ba công đoạn sản xuất, kiểm định, phân phối đều được đánh dấu hợp lệ: chữ ký khớp và bên ký được công nhận cho đúng công đoạn của mình.',
     },
     {
       title: 'Đang đi tiếp',
-      lookFor: 'Mới có hai chặng. Trang nói rõ các chặng đã có đều hợp lệ và chặng phân phối chưa được ghi nhận, chứ không báo lỗi.',
+      lookFor: 'Mới có hai công đoạn. Trang nói rõ các công đoạn đã có đều hợp lệ và công đoạn phân phối chưa được ghi nhận, chứ không báo lỗi.',
     },
     {
       title: 'Bản ghi kiểm định đã bị thu hồi',
-      lookFor: 'Chặng kiểm định chuyển sang đỏ: đơn vị kiểm định đã thu hồi bản ghi của họ, nên trang không xác nhận hành trình này.',
+      lookFor: 'Công đoạn kiểm định chuyển sang đỏ: đơn vị kiểm định đã thu hồi bản ghi của họ, nên trang không xác nhận hành trình này.',
     },
     {
       title: 'Một bản ghi bị sửa thẳng trong kho dữ liệu',
@@ -58,7 +58,7 @@ const vi: ProductJourneyDemoPageCopy = {
   open: 'Mở trang sản phẩm',
   scanHint: 'Hoặc quét mã này bằng camera điện thoại.',
   qrLabel: 'Mã QR của sản phẩm mẫu {number}, mở trang sản phẩm',
-  stagesTitle: 'Ai ký từng chặng',
+  stagesTitle: 'Bên ký từng công đoạn',
   stages: [
     { name: 'Sản xuất', body: 'Nhà sản xuất ghi nhận lô hàng và ký bản ghi.' },
     { name: 'Kiểm định', body: 'Đơn vị kiểm định ghi kết quả kiểm tra và ký; họ có thể thu hồi bản ghi nếu phát hiện sai.' },
@@ -75,7 +75,7 @@ const en: ProductJourneyDemoPageCopy = {
   title: 'Check the journey of a product',
   intro: 'Each sample product carries a QR code. Open its page or scan the code with your phone camera: the page checks each stage signed by the manufacturer, the inspector and the distributor by itself. No app needed.',
   browserTitle: 'The check runs on your device',
-  browserBody: 'Your browser fetches the signed records and the list of organisations Identra recognises, then checks them itself; it does not have to take any server\'s word for it.',
+  browserBody: 'Your browser fetches the signed records and the list of signers Identra recognises, then checks them itself; it does not have to take any server\'s word for it.',
   listTitle: 'Four sample products to open',
   products: [
     {

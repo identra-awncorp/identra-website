@@ -71,6 +71,8 @@ export interface ApplyJobVerifierDialogCopy {
   groupsTitle: string;
   groups: { signer: string; signerUnconfirmed: string; signerNamed: string; signerCertNet: string; signerCertNetNamed: string; unchanged: string; valid: string; holder: string };
   groupNotChecked: string;
+  /** A step or group the service did not answer for (amber; checking again may help). */
+  groupCouldNotCheck: string;
   showDetails: string;
   hideDetails: string;
   checkPassed: string;
@@ -156,6 +158,7 @@ const vi: ApplyJobVerifierDialogCopy = {
   groupsTitle: 'Kết quả kiểm tra',
   groups: { signer: 'Nơi cấp có trong danh sách được công nhận', signerUnconfirmed: 'Chưa xác nhận được nơi cấp', signerNamed: 'Nơi cấp: {issuer}, có trong danh sách được công nhận', signerCertNet: 'Nơi cấp được công nhận trên CertNet', signerCertNetNamed: 'Nơi cấp: {issuer}, được công nhận trên CertNet', unchanged: 'Không bị sửa từ khi cấp', valid: 'Còn hiệu lực, chưa bị thu hồi', holder: 'Đúng người giữ bằng gửi, cho đúng lần hỏi này' },
   groupNotChecked: 'Chưa kiểm tra',
+  groupCouldNotCheck: 'Chưa kiểm tra được',
   showDetails: 'Xem {count} bước chi tiết',
   hideDetails: 'Ẩn các bước chi tiết',
   checkPassed: 'Đạt',
@@ -316,6 +319,7 @@ const en: ApplyJobVerifierDialogCopy = {
   groupsTitle: 'Result of the checks',
   groups: { signer: 'The issuer is on the recognised issuers list', signerUnconfirmed: 'Could not confirm the issuer', signerNamed: 'Issuer: {issuer}, on the recognised issuers list', signerCertNet: 'The issuer is recognised on CertNet', signerCertNetNamed: 'Issuer: {issuer}, recognised on CertNet', unchanged: 'Not changed since it was issued', valid: 'Active, not revoked', holder: 'Sent by the holder, for this very request' },
   groupNotChecked: 'Not checked',
+  groupCouldNotCheck: 'Could not check',
   showDetails: 'See the {count} detailed checks',
   hideDetails: 'Hide the detailed checks',
   checkPassed: 'Passed',
@@ -476,6 +480,7 @@ const es: ApplyJobVerifierDialogCopy = {
   groupsTitle: 'Resultado de las comprobaciones',
   groups: { signer: 'El firmante está en la lista de organizaciones reconocidas', signerUnconfirmed: 'No se pudo confirmar quién firmó', signerNamed: 'Firmado por {issuer}, en la lista de organizaciones reconocidas', signerCertNet: 'El firmante está reconocido en CertNet', signerCertNetNamed: 'Firmado por {issuer}, reconocido en CertNet', unchanged: 'Sin cambios desde que se emitió', valid: 'Sigue vigente, no revocado', holder: 'Enviado por su titular, para esta misma solicitud' },
   groupNotChecked: 'No comprobado',
+  groupCouldNotCheck: 'No se pudo comprobar',
   showDetails: 'Ver las {count} comprobaciones detalladas',
   hideDetails: 'Ocultar las comprobaciones detalladas',
   checkPassed: 'Superada',
@@ -636,6 +641,7 @@ const ja: ApplyJobVerifierDialogCopy = {
   groupsTitle: '確認の結果',
   groups: { signer: '署名者は認定組織リストに載っている', signerUnconfirmed: '誰が署名したかを確認できなかった', signerNamed: '{issuer} が署名し、認定組織リストに載っている', signerCertNet: '署名者は CertNet で認定されている', signerCertNetNamed: '{issuer} が署名し、CertNet で認定されている', unchanged: '発行後に改ざんされていない', valid: '有効で、失効していない', holder: '本人が、この依頼のために送った' },
   groupNotChecked: '未確認',
+  groupCouldNotCheck: '確認できませんでした',
   showDetails: '{count} 件の詳細を見る',
   hideDetails: '詳細を閉じる',
   checkPassed: '合格',
@@ -796,6 +802,7 @@ const de: ApplyJobVerifierDialogCopy = {
   groupsTitle: 'Ergebnis der Prüfungen',
   groups: { signer: 'Der Unterzeichner steht auf der Liste anerkannter Organisationen', signerUnconfirmed: 'Wer unterzeichnet hat, konnte nicht bestätigt werden', signerNamed: 'Signiert von {issuer}, auf der Liste anerkannter Organisationen', signerCertNet: 'Der Unterzeichner ist bei CertNet anerkannt', signerCertNetNamed: 'Signiert von {issuer}, bei CertNet anerkannt', unchanged: 'Seit der Ausstellung unverändert', valid: 'Weiterhin gültig, nicht widerrufen', holder: 'Vom Inhaber gesendet, für genau diese Anfrage' },
   groupNotChecked: 'Nicht geprüft',
+  groupCouldNotCheck: 'Konnte nicht geprüft werden',
   showDetails: 'Die {count} Einzelprüfungen ansehen',
   hideDetails: 'Einzelprüfungen ausblenden',
   checkPassed: 'Bestanden',

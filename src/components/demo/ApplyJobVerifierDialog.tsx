@@ -102,14 +102,14 @@ export function CheckList({ rows, copy, headlineRow }: { rows: CheckRow[]; copy:
                 {copy.checks[row.labelKey]}
                 <span className="sr-only">
                   {': '}
-                  {unchecked ? copy.groupNotChecked : row.outcome === 'passed' ? copy.checkPassed : row.outcome === 'failed' ? copy.checkFailed : copy.checkSkipped}
+                  {unchecked ? copy.groupCouldNotCheck : row.outcome === 'passed' ? copy.checkPassed : row.outcome === 'failed' ? copy.checkFailed : copy.checkSkipped}
                 </span>
               </p>
               {/* The headline already explains the first failure; further failures carry their own reason. */}
               {row.reasonKey && row !== headlineRow && <p className={`type-body ${unchecked ? 'text-amber-900' : 'text-rose-700'}`}>{copy.reasons[row.reasonKey]}</p>}
             </div>
             {row.outcome === 'skipped' && <span aria-hidden="true" className="type-caption shrink-0 text-slate-600">{copy.checkSkipped}</span>}
-            {unchecked && <span aria-hidden="true" className="type-caption shrink-0 text-amber-900">{copy.groupNotChecked}</span>}
+            {unchecked && <span aria-hidden="true" className="type-caption shrink-0 text-amber-900">{copy.groupCouldNotCheck}</span>}
           </li>
         );
       })}
@@ -251,10 +251,10 @@ export function ApplyJobVerifierResult({
                 {group.id === 'signer' ? (group.outcome === 'failed' && group.rows.some((row) => row.outcome === 'failed' && row.labelKey === 'certificate_chain') ? copy.groups.signerUnconfirmed : signerLine) : copy.groups[group.id]}
                 <span className="sr-only">
                   {': '}
-                  {group.outcome === 'passed' ? copy.checkPassed : group.outcome === 'failed' ? copy.checkFailed : copy.groupNotChecked}
+                  {group.outcome === 'passed' ? copy.checkPassed : group.outcome === 'failed' ? copy.checkFailed : group.outcome === 'unchecked' ? copy.groupCouldNotCheck : copy.groupNotChecked}
                 </span>
                 {group.outcome === 'skipped' && <span aria-hidden="true" className="type-caption ml-2 text-slate-600">{copy.groupNotChecked}</span>}
-                {group.outcome === 'unchecked' && <span aria-hidden="true" className="type-caption ml-2 text-amber-900">{copy.groupNotChecked}</span>}
+                {group.outcome === 'unchecked' && <span aria-hidden="true" className="type-caption ml-2 text-amber-900">{copy.groupCouldNotCheck}</span>}
               </p>
             </li>
           ))}

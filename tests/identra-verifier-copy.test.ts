@@ -199,3 +199,14 @@ test('UX-004: the Vietnamese demo copy keeps one name per thing; the footer name
   }
   assert.deepEqual(differing, []);
 });
+
+test('UX-004: a row the service did not answer for reads "could not check", a step not run reads "not checked" (two names, two meanings)', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const [lang, copy] of Object.entries(APPLY_JOB_VERIFIER_DIALOG_TRANSLATIONS)) {
+    assert.notEqual(copy.groupCouldNotCheck, copy.groupNotChecked, lang);
+  }
+  assert.equal(APPLY_JOB_VERIFIER_DIALOG_TRANSLATIONS.vi.groupCouldNotCheck, 'Chưa kiểm tra được');
+  const src = readFileSync(new URL('../src/components/demo/ApplyJobVerifierDialog.tsx', import.meta.url), 'utf8');
+  assert.match(src, /unchecked \? copy\.groupCouldNotCheck/);
+  assert.match(src, /group\.outcome === 'unchecked' \? copy\.groupCouldNotCheck/);
+});

@@ -54,7 +54,7 @@ const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible
 const primaryButton = `type-control inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#354CE1] px-5 text-white transition-colors hover:bg-[#2539BE] aria-disabled:cursor-progress aria-disabled:bg-[#354CE1]/70 ${focusRing}`;
 const secondaryButton = `type-control inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full border border-slate-300 bg-white px-5 text-slate-700 transition-colors hover:bg-slate-50 aria-disabled:cursor-progress aria-disabled:opacity-70 ${focusRing}`;
 const darkPanelButton = 'type-control inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white px-5 text-[#0F1E36] transition-colors hover:bg-white/90 aria-disabled:cursor-progress focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
-const apiText = 'break-words [overflow-wrap:anywhere]';
+const apiText = '[overflow-wrap:anywhere]';
 
 const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ''));

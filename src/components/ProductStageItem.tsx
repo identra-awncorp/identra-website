@@ -12,7 +12,7 @@ import IdentraOrganisationName from './IdentraOrganisationName';
 type Locale = 'vi' | 'en';
 
 const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#354CE1] focus-visible:ring-offset-2';
-const apiText = 'break-words [overflow-wrap:anywhere]';
+const apiText = '[overflow-wrap:anywhere]';
 
 /** "10/11/2026, 03:12" in both languages (day first); a value that is not an instant is shown as text. */
 const formatInstant = (value: string, locale: Locale): string => {

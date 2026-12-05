@@ -19,6 +19,14 @@ import {
   type FailureReasonKey,
 } from '../src/identra/verifierSession';
 import { APPLY_JOB_VERIFIER_DIALOG_TRANSLATIONS } from '../src/translations/demo/ApplyJobVerifierDialogTranslations';
+import { DEMO_WALLET_PANEL_TRANSLATIONS } from '../src/translations/demo/DemoWalletPanelTranslations';
+import { DIPLOMA_GUIDED_DEMO_PAGE_TRANSLATIONS } from '../src/translations/demo/DiplomaGuidedDemoPageTranslations';
+import { PRODUCT_JOURNEY_DEMO_PAGE_TRANSLATIONS } from '../src/translations/demo/ProductJourneyDemoPageTranslations';
+import { FOOTER_SECTIONS, FOOTER_TRANSLATIONS } from '../src/translations/FooterTranslations';
+import { HEADER_COPY_KEYS, MENU_TRANSLATIONS } from '../src/translations/HeaderTranslations';
+import { IDENTRA_ORGANISATION_NAME_TRANSLATIONS } from '../src/translations/IdentraOrganisationNameTranslations';
+import { PRODUCT_PAGE_TRANSLATIONS } from '../src/translations/ProductPageTranslations';
+import { SCHOOL_PORTAL_PAGE_TRANSLATIONS } from '../src/translations/SchoolPortalPageTranslations';
 
 const LOCALES = ['vi', 'en', 'es', 'ja', 'de'] as const;
 const JARGON = /SD-JWT|x5c|nonce|DCQL|KB-JWT|status list|DID\b|JWT|holder binding|disclosure/i;
@@ -149,4 +157,45 @@ test('LG-33: the wallet link is not printed as text; the open and copy buttons s
   assert.ok(!shown.includes('openid4vp') && !shown.includes('client_id'), 'the raw link is not on screen');
   assert.ok(shown.includes('Mở trong ví Identra') && shown.includes('Sao chép liên kết'));
   assert.ok(html.includes('data-wallet-link="openid4vp://?client_id=x509_hash%3AAAAA'), 'a stable attribute carries it');
+});
+
+// ---- UX-004: one name for one thing (docs: awncorp/tmp/uiux-triage/THUAT-NGU.md) -------------------------------------
+
+test('UX-004: the Vietnamese demo copy keeps one name per thing; the footer names a page as the menu does', () => {
+  const strings = (value: unknown): string[] => (typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : []);
+  const viCopy = [
+    APPLY_JOB_VERIFIER_DIALOG_TRANSLATIONS.vi, DEMO_WALLET_PANEL_TRANSLATIONS.vi, DIPLOMA_GUIDED_DEMO_PAGE_TRANSLATIONS.vi,
+    SCHOOL_PORTAL_PAGE_TRANSLATIONS.vi, PRODUCT_PAGE_TRANSLATIONS.vi, PRODUCT_JOURNEY_DEMO_PAGE_TRANSLATIONS.vi,
+  ].flatMap(strings);
+  // Retired names: "tạm ngưng" (is "tạm dừng"), Identra does not confirm for the issuer, "Đã bị thu hồi" (is "Đã thu hồi"),
+  // "bên yêu cầu" (is "bên kiểm tra"), "Nơi gửi"/"Ai ký" (is "Máy chủ gửi"/"Nơi cấp"), "chặng" (is "công đoạn"), "Gửi lại" (is "Chia sẻ lại").
+  for (const retired of [/tạm ngưng/i, /Đã được Identra xác nhận/, /Đã bị thu hồi/, /Không qua kiểm tra/, /[Bb]ên yêu cầu/, /Nơi gửi/, /Ai ký/, /chặng/, /Gửi lại/, /Bỏ qua/, /Chưa kiểm được/]) {
+    assert.deepEqual(viCopy.filter((sentence) => retired.test(sentence)), [], String(retired));
+  }
+  // The same line carries the same name in the summary and in the list of steps: "not checked" is one string per language.
+  for (const locale of LOCALES) {
+    const copy = APPLY_JOB_VERIFIER_DIALOG_TRANSLATIONS[locale];
+    assert.equal(copy.checkSkipped, copy.groupNotChecked, locale);
+    assert.ok(copy.subtitle.includes(IDENTRA_ORGANISATION_NAME_TRANSLATIONS[locale]['VATVN-0100000005']), `${locale}: the sample verifier is named by the trust list's name`);
+  }
+  for (const locale of ['vi', 'en'] as const) {
+    assert.equal(DIPLOMA_GUIDED_DEMO_PAGE_TRANSLATIONS[locale].employerName, IDENTRA_ORGANISATION_NAME_TRANSLATIONS[locale]['VATVN-0100000005'], locale);
+  }
+  assert.equal(APPLY_JOB_VERIFIER_DIALOG_TRANSLATIONS.vi.failedTitle, 'Bằng này không hợp lệ');
+  assert.equal(DEMO_WALLET_PANEL_TRANSLATIONS.vi.statuses.suspended, 'Đang tạm dừng');
+  // Footer link = menu entry for the same page, in every language (the overview link is the section's own, not a menu entry).
+  const menuKey: Record<string, string> = { aboutUs: 'about', contactUs: 'contact', kyb: 'knowYourBusinessKyb' };
+  const headerKeys = HEADER_COPY_KEYS as Record<string, string>;
+  const differing: string[] = [];
+  for (const section of FOOTER_SECTIONS) {
+    for (const link of section.links) {
+      if (link.key === 'platformOverview') continue;
+      const menuLabel = headerKeys[menuKey[link.key] ?? link.key];
+      assert.ok(menuLabel, `the menu has an entry for the footer link ${link.key}`);
+      for (const locale of LOCALES) {
+        if (FOOTER_TRANSLATIONS[locale][link.key] !== MENU_TRANSLATIONS[locale][menuLabel]) differing.push(`${locale}/${link.key}`);
+      }
+    }
+  }
+  assert.deepEqual(differing, []);
 });

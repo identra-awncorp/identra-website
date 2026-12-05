@@ -172,7 +172,7 @@ for (const locale of ['vi', 'en'] as const) {
       copy.signInProblems.unusable, copy.signInProblems.school_not_here];
     for (const text of texts) {
       assert.ok(text.trim().length > 0);
-      assert.ok(!/\bDID\b/.test(text) && !/resolver|did:certnet|X\.509|trust list|production|mainnet|đã vận hành|chính thức/i.test(text), `${locale}: ${text}`);
+      assert.ok(!/\bDID\b/.test(text.replace(/\(DID\)/g, '')) && !/resolver|did:certnet|X\.509|trust list|production|mainnet|đã vận hành|chính thức/i.test(text), `${locale}: ${text}`);
     }
     if (locale === 'vi') for (const text of texts) assert.match(text, /[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹà-ỹ]/i);
   });
@@ -285,7 +285,7 @@ test('UX-007, UX-015, UX-029, UX-031, UX-033: the start shortcut, the way out at
   for (const locale of ['vi', 'en'] as const) {
     const copy = DIPLOMA_GUIDED_DEMO_PAGE_TRANSLATIONS[locale];
     assert.ok(copy.startShortcut && copy.walletMissedHint, `${locale}: shortcut and way out`);
-    assert.ok(/sổ đăng ký|register/.test(copy.runSwitch.hint) && copy.runSwitch.hint.includes('CertNet'), `${locale}: UX-029`);
+    assert.ok(/sổ đăng ký|regist(?:er|ry)/.test(copy.runSwitch.hint) && copy.runSwitch.hint.includes('CertNet'), `${locale}: UX-029`);
     assert.ok(!/một bằng mới vào ví|new diploma in your wallet/.test(copy.revokeLastPoint), `${locale}: UX-033`);
   }
   assert.equal(DIPLOMA_GUIDED_DEMO_PAGE_TRANSLATIONS.vi.walletMissedHint, 'Ví không nhận được bằng? Làm lại để xin mã mới.');

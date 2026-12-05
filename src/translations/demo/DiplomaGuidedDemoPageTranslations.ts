@@ -6,6 +6,10 @@
 import type { BlockedStatus } from '../../identra/demoWalletModel';
 import type { GuidedNotice, GuidedStepId } from '../../identra/guidedDiplomaDemo';
 import type { SignInProblem } from '../../identra/schoolPortalState';
+import { IDENTRA_ORGANISATION_NAME_TRANSLATIONS as ORGANISATION_NAMES } from '../IdentraOrganisationNameTranslations';
+
+// UX-004: the sample employer is named once, by the trust list's entry for VATVN-0100000005.
+const sampleVerifierName = (language: keyof typeof ORGANISATION_NAMES) => ORGANISATION_NAMES[language]['VATVN-0100000005'];
 
 // The guided diploma demo is offered in Vietnamese and English (src/types/routes.ts,
 // DEMO_SCENARIO_LOCALE_OVERRIDES). The school's and the employer's own wording comes from the portal's and
@@ -145,7 +149,7 @@ const vi: DiplomaGuidedDemoPageCopy = {
       instructions: [
         'Bấm “Đăng nhập bằng tài khoản mẫu”. Bạn thấy hồ sơ tốt nghiệp của một sinh viên mẫu.',
         'Bấm “Nhận bằng tốt nghiệp”. Trường hiện mã nhận bằng và mã PIN 6 số.',
-        'Bấm “Đưa mã này vào ví thử” (ngoài đời, bạn quét mã QR). Ví cho xem nơi gửi và loại giấy tờ.',
+        'Bấm “Đưa mã này vào ví thử” (ngoài đời, bạn quét mã QR). Ví cho xem máy chủ gửi và loại giấy tờ.',
         'Gõ mã PIN vào ví rồi bấm “Nhận giấy tờ”. Bằng hiện trong ví và demo sang bước 2.',
       ],
     },
@@ -161,7 +165,7 @@ const vi: DiplomaGuidedDemoPageCopy = {
     },
     revoke: {
       title: 'Thu hồi và thử lại',
-      summary: 'Bản bằng bị thu hồi thì lần kiểm tra sau bị từ chối.',
+      summary: 'Bản bị thu hồi thì lần kiểm tra sau bị từ chối.',
       instructions: [
         'Giả sử điện thoại giữ bằng bị mất. Bấm “Thu hồi bằng này” ở phía trường rồi xác nhận.',
         'Bấm “Kiểm tra lại bằng này” ở phía nhà tuyển dụng, rồi “Mở yêu cầu trong ví thử”. Ví tự kiểm lại bằng và báo bằng đã bị thu hồi, trước khi gửi gì đi.',
@@ -172,8 +176,8 @@ const vi: DiplomaGuidedDemoPageCopy = {
   instructionsTitle: 'Bấm gì, sẽ thấy gì',
   deliveredInstructions: [
     'Nhà tuyển dụng đã nhận bằng nhưng lúc này chưa kiểm tra được, nên chưa có kết luận nào.',
-    'Đợi một lát rồi bấm “Gửi lại” trong ví thử. Ví chỉ gửi lại đúng tấm bằng và đúng những thông tin đã gửi; bấm “Mở yêu cầu trong ví thử” lần nữa thì ví cũng chỉ cho “Gửi lại” hoặc “Dừng”.',
-    'Khi kiểm tra được, bên nhà tuyển dụng hiện kết quả. Nếu ví báo không gửi lại được nữa, hãy đợi yêu cầu hết hạn rồi tạo yêu cầu mới.',
+    'Đợi một lát rồi bấm “Chia sẻ lại” trong ví thử. Ví chỉ chia sẻ lại đúng tấm bằng và đúng những thông tin đã gửi; bấm “Mở yêu cầu trong ví thử” lần nữa thì ví cũng chỉ cho “Chia sẻ lại” hoặc “Dừng”.',
+    'Khi kiểm tra được, bên nhà tuyển dụng hiện kết quả. Nếu ví báo không chia sẻ lại được nữa, hãy đợi yêu cầu hết hạn rồi tạo yêu cầu mới.',
   ],
   organisationSide: 'Phía tổ chức',
   walletSide: 'Ví của bạn',
@@ -221,14 +225,14 @@ const vi: DiplomaGuidedDemoPageCopy = {
     'Ví đã kiểm chữ ký trên bằng trước khi lưu. Nhưng lúc nhận, ví chưa đọc được danh sách cần dùng, nên chưa xác nhận được trường có được công nhận và bằng có còn hiệu lực hay không. Bằng được lưu với ghi chú chưa kiểm xong: mở bằng trong ví và bấm “Kiểm tra lại” sau.',
   ],
   happenedRevoke: [
-    'Trường đánh dấu bản bằng này trong danh sách thu hồi có chữ ký. Không ai phải báo riêng cho nhà tuyển dụng.',
-    'Lần kiểm sau, nhà tuyển dụng đọc danh sách đó và thấy ngay. Bên kiểm khác dùng bản lưu tạm có thể chậm tới 15 phút.',
-    'Không ai xóa hay sửa được ví của bạn từ xa: bản bằng vẫn nằm trong ví, chỉ là không còn qua kiểm tra.',
+    'Trường đánh dấu bản này trong danh sách thu hồi có chữ ký. Không ai phải báo riêng cho nhà tuyển dụng.',
+    'Lần kiểm sau, nhà tuyển dụng đọc danh sách đó và thấy ngay. Bên kiểm tra khác dùng bản lưu tạm có thể chậm tới 15 phút.',
+    'Không ai xóa hay sửa được ví của bạn từ xa: bằng vẫn nằm trong ví, chỉ là không còn qua kiểm tra.',
   ],
   contactsTitle: 'Điều vừa xảy ra: ai đã liên lạc với ai',
   contactWallet: 'Ví → Nhà tuyển dụng: {fields}, kèm chữ ký của trường và chữ ký của ví cho riêng yêu cầu này.',
   contactSchool: 'Nhà tuyển dụng → Trường: không lần nào.',
-  contactChecks: 'Để kiểm, nhà tuyển dụng chỉ dùng danh sách tổ chức được công nhận và danh sách thu hồi, cả hai đều có chữ ký; không hỏi ai về bạn.',
+  contactChecks: 'Để kiểm, nhà tuyển dụng chỉ dùng danh sách nơi cấp được Identra công nhận và danh sách thu hồi, cả hai đều có chữ ký; không hỏi ai về bạn.',
   contactDemoNote: 'Trong bản demo, máy chủ Identra chạy cả phần của trường lẫn phần của nhà tuyển dụng. Kết quả kiểm tra và các thông tin đã gửi được giữ 30 phút rồi xóa.',
   stayedTitle: 'Ở lại trong ví của bạn',
   stayedNote: 'Nhà tuyển dụng không nhận các thông tin này.',
@@ -239,7 +243,7 @@ const vi: DiplomaGuidedDemoPageCopy = {
   tabs: { school: 'Trường', employer: 'Nhà tuyển dụng', wallet: 'Ví của bạn' },
   tabTurn: 'đến lượt',
   notThisStep: { school: 'Ở bước này, trường không cần làm gì.', employer: 'Nhà tuyển dụng chưa tham gia ở bước này.' },
-  employerName: 'Nhà tuyển dụng Mẫu (DEMO)',
+  employerName: sampleVerifierName('vi'),
   employerJob: 'Tuyển kỹ sư phần mềm',
   requestedTitle: 'Hồ sơ cần',
   requestedBody: 'Bắt buộc: họ và tên, ngành. Không bắt buộc: hạng tốt nghiệp, năm tốt nghiệp.',
@@ -252,22 +256,22 @@ const vi: DiplomaGuidedDemoPageCopy = {
   newRequest: 'Tạo yêu cầu mới',
   checkAgain: 'Kiểm tra lại',
   requestSentToWallet: 'Đã mở yêu cầu trong ví thử. Xem ví rồi bấm “Chia sẻ”.',
-  requestDeliveredInWallet: 'Nhà tuyển dụng đã nhận bằng nhưng chưa kiểm tra được. Đợi một lát rồi bấm “Gửi lại” trong ví thử.',
+  requestDeliveredInWallet: 'Nhà tuyển dụng đã nhận bằng nhưng chưa kiểm tra được. Đợi một lát rồi bấm “Chia sẻ lại” trong ví thử.',
   appliedNext: 'Tiếp: thu hồi và thử lại',
   verifierUnavailableHint: 'Nếu lỗi kéo dài, hãy thử lại sau ít phút.',
-  schoolRevokeTitle: 'Phía trường: thu hồi bản bằng trên điện thoại bị mất',
-  schoolRevokeBody: 'Có hai lý do thu hồi: phòng đào tạo thu hồi một bằng cấp nhầm; hoặc bạn thu hồi bản bằng trên chiếc điện thoại bị mất, rồi nhận lại bản mới. Bản demo cho bạn tự làm cách thứ hai. Thu hồi bản này không xóa bằng cấp của bạn.',
+  schoolRevokeTitle: 'Phía trường: thu hồi bản trên điện thoại bị mất',
+  schoolRevokeBody: 'Có hai lý do thu hồi: phòng đào tạo thu hồi một bằng cấp nhầm; hoặc bạn thu hồi bản trên chiếc điện thoại bị mất, rồi nhận lại bản mới. Bản demo cho bạn tự làm cách thứ hai. Thu hồi bản này không xóa bằng cấp của bạn.',
   diplomaRow: 'Bằng cấp lúc {time} ngày {date}',
   noDiplomaListed: 'Trường không còn thấy bằng đã cấp trong lần đăng nhập này.',
-  revokedNote: 'Bản bằng này đã bị thu hồi. Giờ thử dùng nó thêm một lần: khi bạn mở yêu cầu, ví thử tự kiểm lại và báo bằng đã bị thu hồi.',
+  revokedNote: 'Bản này đã bị thu hồi. Giờ thử dùng nó thêm một lần: khi bạn mở yêu cầu, ví thử tự kiểm lại và báo bằng đã bị thu hồi.',
   employerAgainTitle: 'Phía nhà tuyển dụng: kiểm tra lại',
   employerAgainBody: 'Nhà tuyển dụng tạo một yêu cầu mới và kiểm tra lại bằng như ở bước 2.',
   verifyAgain: 'Kiểm tra lại bằng này',
-  refusedByEmployer: 'Nhà tuyển dụng từ chối vì bản bằng này đã bị thu hồi: chữ ký vẫn đúng, chỉ bước kiểm tra còn hiệu lực không đạt.',
+  refusedByEmployer: 'Nhà tuyển dụng từ chối vì bản này đã bị thu hồi: chữ ký vẫn đúng, chỉ bước kiểm tra còn hiệu lực không đạt.',
   refusedByWallet: {
-    revoked: 'Ví thử đã biết bản bằng này bị thu hồi nên không cho chia sẻ, đúng như ứng dụng Identra sẽ làm. Nhà tuyển dụng không nhận được gì.',
-    suspended: 'Ví thử đã biết bản bằng này đang bị tạm dừng nên không cho chia sẻ, đúng như ứng dụng Identra sẽ làm. Nhà tuyển dụng không nhận được gì.',
-    invalid: 'Ví thử thấy bản bằng này không còn qua kiểm tra nên không cho chia sẻ, đúng như ứng dụng Identra sẽ làm. Nhà tuyển dụng không nhận được gì.',
+    revoked: 'Ví thử đã biết bản này bị thu hồi nên không cho chia sẻ, đúng như ứng dụng Identra sẽ làm. Nhà tuyển dụng không nhận được gì.',
+    suspended: 'Ví thử đã biết bản này đang bị tạm dừng nên không cho chia sẻ, đúng như ứng dụng Identra sẽ làm. Nhà tuyển dụng không nhận được gì.',
+    invalid: 'Ví thử thấy bản này không còn qua kiểm tra nên không cho chia sẻ, đúng như ứng dụng Identra sẽ làm. Nhà tuyển dụng không nhận được gì.',
   },
   otherFailure: 'Lần kiểm tra này không đạt vì một lý do khác. Thử kiểm tra lại.',
   passedAfterRevoke: 'Lần kiểm tra này vẫn đạt, có thể vì thu hồi chưa tới kịp. Thử kiểm tra lại.',
@@ -289,7 +293,7 @@ const vi: DiplomaGuidedDemoPageCopy = {
   endPoints: [
     'Trường cấp bằng có chữ ký số vào ví của bạn. Bằng nằm trong ví của bạn, không cần hỏi lại trường mỗi lần dùng.',
     'Bạn chọn đúng những thông tin gửi đi, và nhà tuyển dụng tự kiểm tra được bằng là thật.',
-    'Khi bản bằng bị thu hồi, lần kiểm tra kế tiếp thấy ngay và từ chối; bằng cấp của bạn không bị xóa.',
+    'Khi một bản bị thu hồi, lần kiểm tra kế tiếp thấy ngay và từ chối; bằng cấp của bạn không bị xóa.',
   ],
   endRootTitle: 'Chứng thư gốc mà ví và nhà tuyển dụng tin',
   endRootBody: 'Mọi chữ ký trong demo truy về chứng thư gốc DEMO này. Dấu vân tay SHA-256:',
@@ -299,18 +303,18 @@ const vi: DiplomaGuidedDemoPageCopy = {
   endAllDemos: 'Tất cả demo',
   runSwitch: {
     label: 'Ví nhận ra trường bằng cách nào',
-    x509: 'Danh sách của Identra',
+    x509: 'Danh sách được Identra công nhận',
     certnet: 'CertNet (thử nghiệm)',
-    hint: 'CertNet là sổ đăng ký nơi cấp giấy tờ đang thử nghiệm, thay cho danh sách của Identra. Mỗi cách dùng một trường mẫu riêng. Đổi cách thì demo làm lại từ đầu.',
+    hint: 'CertNet (sổ đăng ký nơi cấp, bản thử nghiệm) thay cho danh sách nơi cấp được Identra công nhận. Mỗi cách dùng một trường mẫu riêng. Đổi cách thì demo làm lại từ đầu.',
   },
   certnetRun: {
     receiveInstructions: [
       'Bấm “Đăng nhập bằng tài khoản mẫu”. Bạn thấy hồ sơ tốt nghiệp của một sinh viên mẫu.',
       'Bấm “Nhận bằng tốt nghiệp”. Trường hiện mã nhận bằng và mã PIN 6 số.',
-      'Bấm “Đưa mã này vào ví thử” (ngoài đời, bạn quét mã QR). Ví cho xem nơi gửi, loại giấy tờ và mã định danh trường tự khai. Không có tên trường: ví sẽ tìm trường qua CertNet.',
+      'Bấm “Đưa mã này vào ví thử” (ngoài đời, bạn quét mã QR). Ví cho xem máy chủ gửi, loại giấy tờ và mã định danh (DID) trường tự khai. Không có tên trường: ví sẽ tìm trường qua CertNet.',
       'Gõ mã PIN vào ví rồi bấm “Nhận giấy tờ”. Bằng hiện trong ví, nơi cấp hiện bằng mã định danh (kèm tên nếu CertNet có tên do bên công nhận ghi), và demo sang bước 2.',
     ],
-    registry: 'Ở lượt này, để biết con dấu đúng là của trường, bên kiểm tìm trường qua CertNet, một sổ đăng ký nơi cấp giấy tờ đang thử nghiệm.',
+    registry: 'Ở lượt này, để biết con dấu đúng là của trường, bên kiểm tra tìm trường qua CertNet (sổ đăng ký nơi cấp, bản thử nghiệm).',
     happenedReceive: [
       'Trường ký tấm bằng bằng khóa riêng của trường rồi gửi thẳng vào ví của bạn.',
       'Bằng nằm trong ví này. Máy chủ chỉ ghi lại bằng đã cấp cho sinh viên nào và ô của nó trong danh sách thu hồi; nó không giữ nội dung bằng.',
@@ -346,7 +350,7 @@ const en: DiplomaGuidedDemoPageCopy = {
       instructions: [
         'Press “Sign in with a sample account”. You see a sample student\'s graduation record.',
         'Press “Receive the diploma”. The university shows a diploma code and a 6-digit PIN.',
-        'Press “Put this code into the trial wallet” (in real life, you scan the QR code). The wallet shows where it comes from and what it is.',
+        'Press “Put this code into the trial wallet” (in real life, you scan the QR code). The wallet shows the sending server and what the document is.',
         'Type the PIN into the wallet and press “Accept document”. The diploma appears in the wallet and the demo moves to step 2.',
       ],
     },
@@ -373,8 +377,8 @@ const en: DiplomaGuidedDemoPageCopy = {
   instructionsTitle: 'What to press, what you will see',
   deliveredInstructions: [
     'The employer received the diploma but could not check it right now, so nothing has been decided yet.',
-    'Wait a moment, then press “Send again” in the trial wallet. The wallet only sends the same diploma with the same details again; pressing “Open the request in the trial wallet” again also only offers “Send again” or “Stop”.',
-    'Once it can be checked, the employer\'s side shows the result. If the wallet says it cannot be sent again, wait for the request to expire, then create a new one.',
+    'Wait a moment, then press “Share again” in the trial wallet. The wallet only shares the same diploma with the same details again; pressing “Open the request in the trial wallet” again also only offers “Share again” or “Stop”.',
+    'Once it can be checked, the employer\'s side shows the result. If the wallet says it cannot be shared again, wait for the request to expire, then create a new one.',
   ],
   organisationSide: 'The organisation\'s side',
   walletSide: 'Your wallet',
@@ -429,7 +433,7 @@ const en: DiplomaGuidedDemoPageCopy = {
   contactsTitle: 'What just happened: who contacted whom',
   contactWallet: 'Wallet → Employer: {fields}, with the university\'s signature and the wallet\'s signature for this request only.',
   contactSchool: 'Employer → University: never.',
-  contactChecks: 'To check, the employer used only the list of recognised organisations and the revocation list, both signed; it asked nobody about you.',
+  contactChecks: 'To check, the employer used only the recognised issuers list and the revocation list, both signed; it asked nobody about you.',
   contactDemoNote: 'In this demo, Identra\'s server runs both the university\'s side and the employer\'s side. The result and the details sent are kept for 30 minutes, then deleted.',
   stayedTitle: 'Stayed in your wallet',
   stayedNote: 'The employer did not receive these details.',
@@ -440,7 +444,7 @@ const en: DiplomaGuidedDemoPageCopy = {
   tabs: { school: 'University', employer: 'Employer', wallet: 'Your wallet' },
   tabTurn: 'your turn here',
   notThisStep: { school: 'The university has nothing to do in this step.', employer: 'The employer is not part of this step yet.' },
-  employerName: 'Sample Employer (DEMO)',
+  employerName: sampleVerifierName('en'),
   employerJob: 'Hiring a software engineer',
   requestedTitle: 'What they ask for',
   requestedBody: 'Required: full name, major. Optional: degree classification, graduation year.',
@@ -453,7 +457,7 @@ const en: DiplomaGuidedDemoPageCopy = {
   newRequest: 'Create a new request',
   checkAgain: 'Check again',
   requestSentToWallet: 'The request is open in the trial wallet. Look at the wallet and press “Share”.',
-  requestDeliveredInWallet: 'The employer received the diploma but could not check it yet. Wait a moment, then press “Send again” in the trial wallet.',
+  requestDeliveredInWallet: 'The employer received the diploma but could not check it yet. Wait a moment, then press “Share again” in the trial wallet.',
   appliedNext: 'Next: revoke and try again',
   verifierUnavailableHint: 'If this keeps happening, try again in a few minutes.',
   schoolRevokeTitle: 'The university\'s side: revoke the copy on a lost phone',
@@ -500,18 +504,18 @@ const en: DiplomaGuidedDemoPageCopy = {
   endAllDemos: 'All demos',
   runSwitch: {
     label: 'How the wallet recognises the university',
-    x509: 'Identra\'s list',
+    x509: 'Recognised issuers list',
     certnet: 'CertNet (trial)',
-    hint: 'CertNet is a register of document issuers being trialled, instead of Identra\'s list. Each way uses its own sample university. Switching starts the demo again.',
+    hint: 'CertNet (an issuer registry, test build) replaces the recognised issuers list. Each way uses its own sample university. Switching starts the demo again.',
   },
   certnetRun: {
     receiveInstructions: [
       'Press “Sign in with a sample account”. You see a sample student\'s graduation record.',
       'Press “Receive the diploma”. The university shows a diploma code and a 6-digit PIN.',
-      'Press “Put this code into the trial wallet” (in real life, you scan the QR code). The wallet shows where it comes from, what it is and the identifier the university gives for itself. There is no name: the wallet will look the university up through CertNet.',
+      'Press “Put this code into the trial wallet” (in real life, you scan the QR code). The wallet shows the sending server, what the document is and the decentralized ID (DID) the university gives for itself. There is no name: the wallet will look the university up through CertNet.',
       'Type the PIN into the wallet and press “Accept document”. The diploma appears in the wallet with its issuer shown by identifier (with its name too, if CertNet holds one recorded by the recognising body), and the demo moves to step 2.',
     ],
-    registry: 'In this run, to know the seal really is the university\'s, the verifier looks the university up through CertNet, a register of document issuers being trialled.',
+    registry: 'In this run, to know the seal really is the university\'s, the verifier looks the university up through CertNet (an issuer registry, test build).',
     happenedReceive: [
       'The university signed the diploma with its own private key and sent it straight to your wallet.',
       'The diploma is in this wallet. The server only records which student it was issued to and its slot in the revocation list; it does not keep the diploma\'s content.',

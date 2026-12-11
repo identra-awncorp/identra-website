@@ -34,6 +34,10 @@ export interface ProductPageCopy {
   uncheckedTitle: string;
   uncheckedTrustList: string;
   uncheckedStatus: string;
+  /** CertNet (DID document or trust registry of a DID signer) did not answer. */
+  uncheckedCertnet: string;
+  /** A DID-signed record opened on a build without the CertNet path. */
+  uncheckedCertnetOff: string;
   clockTitle: string;
   clockBody: string;
   checkedAt: string;
@@ -50,6 +54,11 @@ export interface ProductPageCopy {
   stages: Record<ProductStage, string>;
   extraStage: string;
   signedBy: string;
+  /** DID path: the signer's DID, and where its name comes from. */
+  signerDid: string;
+  certnetNameNote: string;
+  /** Shown above a DID-signed timeline in a build made with the test-only CertNet switch. */
+  testBuildMarker: string;
   when: string;
   where: string;
   description: string;
@@ -61,6 +70,8 @@ export interface ProductPageCopy {
   reasons: Record<ProductReasonKey, string>;
   deviceTitle: string;
   deviceBody: string;
+  /** deviceBody for a chain signed on the DID path (its signers are looked up on CertNet). */
+  deviceBodyCertnet: string;
   deviceNote: string;
   rootLinkLead: string;
   rootLink: string;
@@ -110,6 +121,8 @@ const vi: ProductPageCopy = {
   uncheckedTitle: 'Chưa kiểm tra được hồ sơ này',
   uncheckedTrustList: 'Trang chưa tải được danh sách bên ký được Identra công nhận nên chưa kiểm tra được hồ sơ; điều này không có nghĩa là sản phẩm có vấn đề.',
   uncheckedStatus: 'Trang chưa tải được danh sách thu hồi của bên ký nên chưa kiểm tra được hiệu lực của hồ sơ; điều này không có nghĩa là sản phẩm có vấn đề.',
+  uncheckedCertnet: 'Trang chưa liên lạc được với CertNet (sổ đăng ký nơi cấp, bản thử nghiệm) để tra bên ký nên chưa kiểm tra được hồ sơ; điều này không có nghĩa là sản phẩm có vấn đề.',
+  uncheckedCertnetOff: 'Hồ sơ này được ký qua CertNet (sổ đăng ký nơi cấp, bản thử nghiệm), mà phiên bản trang này chưa bật việc tra cứu CertNet, nên chưa kiểm tra được; điều này không có nghĩa là sản phẩm có vấn đề.',
   clockTitle: 'Giờ trên máy bạn đang sai khoảng {duration}',
   clockBody: 'Hãy chỉnh lại giờ rồi kiểm tra lại. Vì giờ sai nên trang chưa kiểm tra được hồ sơ; điều này không có nghĩa là sản phẩm có vấn đề.',
   checkedAt: 'Kiểm tra lúc {time}',
@@ -126,6 +139,9 @@ const vi: ProductPageCopy = {
   stages: { san_xuat: 'Sản xuất', kiem_dinh: 'Kiểm định', phan_phoi: 'Phân phối' },
   extraStage: 'Bước thừa',
   signedBy: 'Bên ký',
+  signerDid: 'Mã định danh trên CertNet',
+  certnetNameNote: 'Tên do bên công nhận ghi trên CertNet.',
+  testBuildMarker: 'Bản dựng kiểm thử: CertNet trên trang này là bản giả lập để chạy thử, nên mọi kết quả qua CertNet ở đây không có giá trị thật.',
   when: 'Thời điểm',
   where: 'Địa điểm',
   description: 'Mô tả',
@@ -151,7 +167,7 @@ const vi: ProductPageCopy = {
     validity_time: 'Thời điểm ký hợp lệ',
     credential_type: 'Đúng loại bản ghi công đoạn sản phẩm',
     issuer_trust: 'Bên ký được Identra công nhận cho công đoạn này',
-    issuer_trust_certnet: 'Bên ký được công nhận trên CertNet',
+    issuer_trust_certnet: 'Bên ký được công nhận trên CertNet cho công đoạn này',
     status: 'Tình trạng thu hồi, tạm dừng',
     holder_binding: 'Gắn với người giữ',
     query: 'Đáp ứng yêu cầu',
@@ -185,12 +201,18 @@ const vi: ProductPageCopy = {
     CHAIN_DATE_BACKWARDS: 'Ngày ghi ở bước này sớm hơn ngày của bước trước.',
     CHAIN_DATE_AFTER_SIGNING: 'Ngày ghi ở bước này muộn hơn lúc bước này được ký.',
     CHAIN_EXTRA_STAGE: 'Sau công đoạn phân phối không còn công đoạn nào, nhưng hồ sơ lại có thêm bước này.',
+    DID_RESOLUTION_FAILED: 'Không tìm được bên ký hoặc khóa ký của họ trên CertNet, nên không xác nhận được ai đã ký bước này.',
+    KEY_NOT_FOUND: 'Khóa dùng để ký bước này không có trong hồ sơ của bên ký trên CertNet.',
+    CERTNET_ISSUER_NOT_TRUSTED: 'Bên ký không được công nhận trên CertNet cho công đoạn này.',
+    CERTNET_UNAVAILABLE: 'Chưa liên lạc được với CertNet nên chưa kiểm tra được bên ký của bước này.',
+    CERTNET_OFF: 'Bước này được ký qua CertNet, mà phiên bản trang này chưa bật việc tra cứu CertNet.',
     CLOCK_WRONG: 'Giờ trên máy bạn sai nên chưa kiểm tra được bước này.',
     SKIPPED: 'Chưa kiểm tra vì một bước kiểm tra trước đó không đạt.',
     UNKNOWN: 'Bước này không đạt vì một lý do mà trang này chưa nhận ra.',
   },
   deviceTitle: 'Kiểm tra này diễn ra ngay trên máy của bạn',
   deviceBody: 'Trình duyệt của bạn đã tự kiểm tra chữ ký của từng bước, xem bên ký có được Identra công nhận cho đúng công đoạn không, bản ghi có bị thu hồi không và các bước có nối liền nhau không.',
+  deviceBodyCertnet: 'Trình duyệt của bạn đã tự kiểm tra chữ ký của từng bước, tra trên CertNet xem bên ký có được công nhận cho đúng công đoạn không, bản ghi có bị thu hồi không và các bước có nối liền nhau không.',
   deviceNote: 'Trang này kiểm tra hồ sơ ngay trên máy của bạn, không qua máy chủ nào khác.',
   rootLinkLead: 'Chữ ký của mọi bên đều phải dẫn về chứng thư gốc của Identra. Dấu vân tay SHA-256 của chứng thư gốc DEMO mà trang này tin:',
   rootLink: 'Tải tệp chứng thư gốc',
@@ -243,6 +265,8 @@ const en: ProductPageCopy = {
   uncheckedTitle: 'The check could not finish',
   uncheckedTrustList: 'The page could not load the list of signers Identra recognises, so the record was not checked; this does not mean anything is wrong with the product.',
   uncheckedStatus: 'The page could not load the signers\' revocation lists, so it could not check whether the record is still valid; this does not mean anything is wrong with the product.',
+  uncheckedCertnet: 'The page could not reach CertNet (an issuer registry, test build) to look up the signers, so the record was not checked; this does not mean anything is wrong with the product.',
+  uncheckedCertnetOff: 'This record was signed through CertNet (an issuer registry, test build), and this version of the page does not look things up on CertNet, so it was not checked; this does not mean anything is wrong with the product.',
   clockTitle: 'Your device\'s clock is off by about {duration}',
   clockBody: 'Correct the time and check again. Because of the wrong time the page could not check the record; this does not mean anything is wrong with the product.',
   checkedAt: 'Checked at {time}',
@@ -259,6 +283,9 @@ const en: ProductPageCopy = {
   stages: { san_xuat: 'Production', kiem_dinh: 'Inspection', phan_phoi: 'Distribution' },
   extraStage: 'Extra step',
   signedBy: 'Signed by',
+  signerDid: 'Identifier on CertNet',
+  certnetNameNote: 'Name as written on CertNet by the recognising body.',
+  testBuildMarker: 'Test build: CertNet on this page is a stand-in for testing, so no CertNet result here counts for anything.',
   when: 'When',
   where: 'Where',
   description: 'Description',
@@ -284,7 +311,7 @@ const en: ProductPageCopy = {
     validity_time: 'Valid signing time',
     credential_type: 'The kind of record a product stage uses',
     issuer_trust: 'Signer recognised by Identra for this stage',
-    issuer_trust_certnet: 'Signer recognised on CertNet',
+    issuer_trust_certnet: 'Signer recognised on CertNet for this stage',
     status: 'Revocation and suspension status',
     holder_binding: 'Bound to its holder',
     query: 'Answers the request',
@@ -318,12 +345,18 @@ const en: ProductPageCopy = {
     CHAIN_DATE_BACKWARDS: 'The date of this step is earlier than the date of the previous step.',
     CHAIN_DATE_AFTER_SIGNING: 'The date of this step is later than the moment it was signed.',
     CHAIN_EXTRA_STAGE: 'No stage comes after distribution, yet the record has this extra step.',
+    DID_RESOLUTION_FAILED: 'The signer or its signing key could not be found on CertNet, so who signed this step cannot be confirmed.',
+    KEY_NOT_FOUND: 'The key this step was signed with is not in the signer\'s record on CertNet.',
+    CERTNET_ISSUER_NOT_TRUSTED: 'The signer is not recognised on CertNet for this stage.',
+    CERTNET_UNAVAILABLE: 'CertNet could not be reached, so the signer of this step was not checked.',
+    CERTNET_OFF: 'This step was signed through CertNet, and this version of the page does not look things up on CertNet.',
     CLOCK_WRONG: 'Your device\'s clock is wrong, so this step could not be checked.',
     SKIPPED: 'Not checked because an earlier check failed.',
     UNKNOWN: 'This check failed for a reason this page does not recognise yet.',
   },
   deviceTitle: 'This check runs right on your device',
   deviceBody: 'Your browser checked each step\'s signature itself, whether the signer is recognised by Identra for that stage, whether the record was revoked, and whether the steps link up.',
+  deviceBodyCertnet: 'Your browser checked each step\'s signature itself, looked up on CertNet whether the signer is recognised for that stage, whether the record was revoked, and whether the steps link up.',
   deviceNote: 'This page checks the record right on your device, without going through any other server.',
   rootLinkLead: 'Every party\'s signature must lead back to Identra\'s root certificate. SHA-256 fingerprint of the DEMO root this page trusts:',
   rootLink: 'Download the root certificate',

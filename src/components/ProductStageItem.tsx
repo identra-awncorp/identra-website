@@ -4,9 +4,11 @@
  */
 
 import { Check, Clock, CloudOff, Minus, X } from 'lucide-react';
+import { productStageVct } from '@identra/sdk-core';
 import { isProductStage, type ProductCheckOutcome, type StageOutcome, type StageRow } from '../identra/productPage';
 import { truncateText } from '../identra/verifierSession';
 import type { ProductPageCopy } from '../translations/ProductPageTranslations';
+import CertNetRecordLinks from './CertNetRecordLinks';
 import IdentraOrganisationName from './IdentraOrganisationName';
 
 type Locale = 'vi' | 'en';
@@ -80,10 +82,21 @@ function CheckList({ row, copy }: { row: StageRow; copy: ProductPageCopy }) {
 }
 
 /** One stage of the timeline. Event text is rendered as text only, cut to 500 characters, isolated. */
-export default function ProductStageItem({ row, copy, locale, isLast, quietUnchecked = false }: { row: StageRow; copy: ProductPageCopy; locale: Locale; isLast: boolean; quietUnchecked?: boolean }) {
-  const { event } = row;
+/** `certnetGateway`: where "Check on CertNet" links point; this build's gateway when absent (tests pass one). */
+export default function ProductStageItem({ row, copy, locale, isLast, quietUnchecked = false, certnetGateway }: {
+  row: StageRow;
+  copy: ProductPageCopy;
+  locale: Locale;
+  isLast: boolean;
+  quietUnchecked?: boolean;
+  certnetGateway?: string | null;
+}) {
+  const { event, didEvent } = row;
   // The event's own stage when the SDK handed the event out (it then equals the position's stage).
-  const stage = isProductStage(event?.congDoan) ? event.congDoan : row.stage;
+  const claims = event ?? didEvent;
+  const stage = isProductStage(claims?.congDoan) ? claims.congDoan : row.stage;
+  // DID path: "Check on CertNet" asks the registry about this stage's own type (ADR-0020 addendum).
+  const stageVct = didEvent ? productStageVct(didEvent.congDoan) : null;
   const title = stage ? copy.stages[stage] : copy.extraStage;
   const message = row.outcome === 'ok' || (quietUnchecked && row.outcome === 'unchecked') ? null
     : row.outcome === 'missing' ? copy.missingMessage
@@ -101,26 +114,49 @@ export default function ProductStageItem({ row, copy, locale, isLast, quietUnche
           </span>
         </div>
         {message && <p className={`type-body ${style.text}`}>{message}</p>}
-        {event && (
+        {claims && (
           <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-[auto_minmax(0,1fr)]">
-            <dt className="type-body-sm text-slate-600 sm:pt-0.5">{copy.signedBy}</dt>
-            <dd className={`type-body font-semibold text-slate-900 ${apiText}`}>
-              <IdentraOrganisationName maToChuc={event.issuer.maToChuc} serverName={event.issuer.ten} language={locale} />
-            </dd>
+            {event && (
+              <>
+                <dt className="type-body-sm text-slate-600 sm:pt-0.5">{copy.signedBy}</dt>
+                <dd className={`type-body font-semibold text-slate-900 ${apiText}`}>
+                  <IdentraOrganisationName maToChuc={event.issuer.maToChuc} serverName={event.issuer.ten} language={locale} />
+                </dd>
+              </>
+            )}
+            {didEvent?.issuerDisplayName && (
+              <>
+                <dt className="type-body-sm text-slate-600 sm:pt-0.5">{copy.signedBy}</dt>
+                <dd className={`type-body text-slate-900 ${apiText}`}>
+                  <bdi className="font-semibold" data-testid="product-signer-name">{truncateText(didEvent.issuerDisplayName)}</bdi>
+                  <span className="type-body-sm block text-slate-600">{copy.certnetNameNote}</span>
+                </dd>
+              </>
+            )}
+            {didEvent && (
+              <>
+                <dt className="type-body-sm text-slate-600 sm:pt-0.5">{copy.signerDid}</dt>
+                <dd className="break-all font-mono text-sm text-slate-900" translate="no" data-testid="product-signer-did">{didEvent.issuerDid}</dd>
+              </>
+            )}
             <dt className="type-body-sm text-slate-600 sm:pt-0.5">{copy.when}</dt>
-            <dd className="type-body text-slate-900">{formatInstant(event.thoiDiem, locale)}</dd>
+            <dd className="type-body text-slate-900">{formatInstant(claims.thoiDiem, locale)}</dd>
             <dt className="type-body-sm text-slate-600 sm:pt-0.5">{copy.where}</dt>
-            <dd className={`type-body text-slate-900 ${apiText}`}><bdi>{truncateText(event.diaDiem)}</bdi></dd>
+            <dd className={`type-body text-slate-900 ${apiText}`}><bdi>{truncateText(claims.diaDiem)}</bdi></dd>
             <dt className="type-body-sm text-slate-600 sm:pt-0.5">{copy.description}</dt>
-            <dd className={`type-body whitespace-pre-line text-slate-900 ${apiText}`}><bdi>{truncateText(event.moTa)}</bdi></dd>
+            <dd className={`type-body whitespace-pre-line text-slate-900 ${apiText}`}><bdi>{truncateText(claims.moTa)}</bdi></dd>
           </dl>
         )}
+        {didEvent && stageVct && <CertNetRecordLinks did={didEvent.issuerDid} vcType={stageVct} language={locale} gatewayUrl={certnetGateway} />}
         {row.checks.length > 0 && (
           <details className="group">
             <summary className={`type-control inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full text-[#2539BE] ${focusRing}`}>
               <span aria-hidden="true" className="transition-transform group-open:rotate-90">›</span>
               {copy.checksToggle}
-              <span className="sr-only">{`: ${title}`}</span>
+              <span className="sr-only">
+                {': '}
+                {title}
+              </span>
             </summary>
             <CheckList row={row} copy={copy} />
           </details>

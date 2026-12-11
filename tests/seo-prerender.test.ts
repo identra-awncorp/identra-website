@@ -83,3 +83,28 @@ for (const locale of ['vi', 'en'] as const) {
     for (const run of ['certnet', 'x509']) assert.ok(plain.includes('href="' + demoScenarioPath('diploma', locale) + '?truong=' + run + '"'), run);
   });
 }
+
+// The guided product demo: the samples signed through CertNet (SN-2026-100001..4) are the default of a build with
+// CertNet, ?mau=x509 opens the X.509 ones (SN-2026-000001..4); without CertNet only the X.509 ones, no switch.
+for (const locale of ['vi', 'en'] as const) {
+  test(`${locale}: the product demo ${certnetBuild ? 'opens the CertNet samples, ?mau=x509 the X.509 ones' : 'offers the X.509 samples only'}`, async () => {
+    const path = demoScenarioPath('product-journey', locale);
+    const plain = await renderPage(path);
+    const asked = await renderPage(`${path}?mau=certnet`);
+    const x509 = await renderPage(`${path}?mau=x509`);
+    const serials = (html: string) => [...html.matchAll(/href="\/01\/09520123456788\/21\/([^"]+)"/g)].map((m) => m[1]);
+    const X509_SERIALS = ['SN-2026-000001', 'SN-2026-000002', 'SN-2026-000003', 'SN-2026-000004'];
+    if (!certnetBuild) {
+      assert.equal(asked, plain, 'the parameter is ignored');
+      assert.deepEqual(serials(plain), X509_SERIALS);
+      assert.ok(!/certnet|product-journey-set-switch/i.test(plain.replace('data-samples="x509"', '')));
+      return;
+    }
+    assert.ok(plain.includes('data-samples="certnet"') && plain.includes('data-testid="product-journey-set-switch"'));
+    assert.deepEqual(serials(plain), ['SN-2026-100001', 'SN-2026-100002', 'SN-2026-100003', 'SN-2026-100004']);
+    assert.deepEqual(serials(asked), serials(plain));
+    assert.ok(x509.includes('data-samples="x509"'));
+    assert.deepEqual(serials(x509), X509_SERIALS);
+    for (const set of ['certnet', 'x509']) assert.ok(plain.includes(`href="${path}?mau=${set}"`), set);
+  });
+}

@@ -24,6 +24,10 @@ export interface ProductJourneyDemoPageCopy {
   nextTitle: string;
   nextBody: string;
   nextAction: string;
+  /** Only in a build with CertNet: which four samples (the CertNet ones are the default; ?mau=x509 for the others). */
+  sampleSwitch: { label: string; certnet: string; x509: string; hint: string };
+  /** browserBody for the CertNet samples (their signers are looked up on CertNet, not on Identra's list). */
+  certnetBrowserBody: string;
 }
 
 const vi: ProductJourneyDemoPageCopy = {
@@ -67,6 +71,13 @@ const vi: ProductJourneyDemoPageCopy = {
   nextTitle: 'Muốn thử với bằng tốt nghiệp?',
   nextBody: 'Demo có hướng dẫn: nhận bằng vào ví thử ngay trên trình duyệt, dùng bằng để ứng tuyển, rồi xem bằng bị thu hồi bị từ chối.',
   nextAction: 'Mở demo bằng tốt nghiệp',
+  sampleSwitch: {
+    label: 'Trang nhận ra bên ký bằng cách nào',
+    certnet: 'CertNet (thử nghiệm)',
+    x509: 'Danh sách được Identra công nhận',
+    hint: 'CertNet (sổ đăng ký nơi cấp, bản thử nghiệm) thay cho danh sách bên ký được Identra công nhận. Mỗi cách có bốn sản phẩm mẫu riêng.',
+  },
+  certnetBrowserBody: 'Trình duyệt của bạn tải các bản ghi có chữ ký, tra trên CertNet (sổ đăng ký nơi cấp, bản thử nghiệm) xem bên ký có được công nhận cho đúng công đoạn không, rồi tự kiểm tra; không phải tin vào lời của một máy chủ nào.',
 };
 
 const en: ProductJourneyDemoPageCopy = {
@@ -110,6 +121,13 @@ const en: ProductJourneyDemoPageCopy = {
   nextTitle: 'Want to try it with a diploma?',
   nextBody: 'A guided demo: receive a diploma into a trial wallet in your browser, apply for a job with it, then see a revoked diploma refused.',
   nextAction: 'Open the diploma demo',
+  sampleSwitch: {
+    label: 'How the page recognises the signers',
+    certnet: 'CertNet (trial)',
+    x509: 'Recognised issuers list',
+    hint: 'CertNet (an issuer registry, test build) replaces the list of signers Identra recognises. Each way has its own four sample products.',
+  },
+  certnetBrowserBody: 'Your browser fetches the signed records, looks up on CertNet (an issuer registry, test build) whether each signer is recognised for its stage, then checks them itself; it does not have to take any server\'s word for it.',
 };
 
 export const PRODUCT_JOURNEY_DEMO_PAGE_TRANSLATIONS = {

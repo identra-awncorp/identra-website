@@ -16,6 +16,8 @@ import {
   type ProductStage,
 } from '../identra/productPage';
 import { PRODUCT_PAGE_TRANSLATIONS, type ProductPageCopy } from '../translations/ProductPageTranslations';
+import { CERTNET_CONFIG } from '../identra/config';
+import CertNetTestBuildMarker, { CERTNET_TEST_BUILD } from './CertNetTestBuildMarker';
 import IdentraOrganisationName from './IdentraOrganisationName';
 import { truncateText } from '../identra/verifierSession';
 import ProductStageItem from './ProductStageItem';
@@ -120,7 +122,10 @@ const checkedVerdict = (model: CheckedProductModel, copy: ProductPageCopy, local
             tone: 'neutral',
             icon: <CloudOff className={`${icon} text-amber-700`} />,
             title: copy.uncheckedTitle,
-            body: model.uncheckedCause === 'trust_list' ? copy.uncheckedTrustList : copy.uncheckedStatus,
+            body: model.uncheckedCause === 'trust_list' ? copy.uncheckedTrustList
+              : model.uncheckedCause === 'certnet' ? copy.uncheckedCertnet
+                : model.uncheckedCause === 'certnet_off' ? copy.uncheckedCertnetOff
+                  : copy.uncheckedStatus,
           };
     case 'failed': {
       const problem = model.firstProblem;
@@ -176,10 +181,14 @@ export interface ProductPageViewProps {
   headingRef?: Ref<HTMLHeadingElement>;
   /** The pinned root's fingerprint and file, once the verifier chunk has loaded. */
   root?: { fingerprint: string; downloadPath: string } | null;
+  /** A build made with the test-only CertNet switch: a DID-signed timeline carries the "test build" marker. */
+  certnetTestBuild?: boolean;
+  /** Where "Check on CertNet" links point; this build's gateway when absent (render tests pass one). */
+  certnetGateway?: string | null;
 }
 
 /** Everything the shopper sees, from props only (render-tested without a browser). */
-export function ProductPageView({ locale, onLocaleChange, product, phase, model, onRecheck, headingRef, root = null }: ProductPageViewProps) {
+export function ProductPageView({ locale, onLocaleChange, product, phase, model, onRecheck, headingRef, root = null, certnetTestBuild = CERTNET_TEST_BUILD, certnetGateway }: ProductPageViewProps) {
   const copy = PRODUCT_PAGE_TRANSLATIONS[locale];
   const done = phase === 'done' ? model : null;
   const checked = done?.kind === 'checked' ? done : null;
@@ -198,9 +207,15 @@ export function ProductPageView({ locale, onLocaleChange, product, phase, model,
   const quietUnchecked = checked !== null && checked.verdict === 'unchecked' && checked.uncheckedCause !== 'status';
   const showLimits = checked !== null && (checked.verdict === 'verified' || checked.verdict === 'in_progress');
   // What the product is, before its numbers: only from events the SDK hands out (their signer is recognised).
-  const verifiedEvents = checked ? [...checked.rows, ...checked.extraRows].flatMap((row) => (row.event ? [row.event] : [])) : [];
-  const production = checked?.rows.find((row) => row.stage === 'san_xuat')?.event ?? null;
-  const signers = verifiedEvents.filter((event, index) => verifiedEvents.findIndex((other) => other.issuer.maToChuc === event.issuer.maToChuc) === index);
+  // A DID signer is named by what CertNet records for it, else by its DID.
+  const allRows = checked ? [...checked.rows, ...checked.extraRows] : [];
+  const productionRow = checked?.rows.find((row) => row.stage === 'san_xuat');
+  const production = productionRow?.event ?? productionRow?.didEvent ?? null;
+  const signers = allRows.flatMap((row) => (row.event
+    ? [{ key: row.event.issuer.maToChuc, node: <IdentraOrganisationName maToChuc={row.event.issuer.maToChuc} serverName={row.event.issuer.ten} language={locale} /> }]
+    : row.didEvent ? [{ key: row.didEvent.issuerDid, node: <bdi>{truncateText(row.didEvent.issuerDisplayName ?? row.didEvent.issuerDid)}</bdi> }] : []))
+    .filter((signer, index, all) => all.findIndex((other) => other.key === signer.key) === index);
+  const didPath = checked?.didPath === true;
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FAFBFD] font-sans text-slate-800 antialiased">
@@ -267,10 +282,10 @@ export function ProductPageView({ locale, onLocaleChange, product, phase, model,
               <p className={`type-body mt-2 text-slate-700 ${apiText}`} data-testid="product-signers">
                 {copy.signersLabel}
                 {': '}
-                {signers.map((event, index) => (
-                  <span key={event.issuer.maToChuc}>
+                {signers.map((signer, index) => (
+                  <span key={signer.key}>
                     {index > 0 && ', '}
-                    <IdentraOrganisationName maToChuc={event.issuer.maToChuc} serverName={event.issuer.ten} language={locale} />
+                    {signer.node}
                   </span>
                 ))}
               </p>
@@ -296,10 +311,11 @@ export function ProductPageView({ locale, onLocaleChange, product, phase, model,
         {showTimeline && (
           <section aria-labelledby="product-timeline" aria-busy={busy} className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 print:hidden">
             <h2 id="product-timeline" className="type-card-title text-[#0F1E36]">{copy.timelineTitle}</h2>
+            {didPath && certnetTestBuild && <div className="mt-3"><CertNetTestBuildMarker text={copy.testBuildMarker} /></div>}
             {checked ? (
               <ol className="mt-5">
                 {[...checked.rows, ...checked.extraRows].map((row, index, all) => (
-                  <ProductStageItem key={`${row.stage ?? 'extra'}-${row.index ?? index}`} row={row} copy={copy} locale={locale} isLast={index === all.length - 1} quietUnchecked={quietUnchecked} />
+                  <ProductStageItem key={`${row.stage ?? 'extra'}-${row.index ?? index}`} row={row} copy={copy} locale={locale} isLast={index === all.length - 1} quietUnchecked={quietUnchecked} certnetGateway={certnetGateway} />
                 ))}
               </ol>
             ) : (
@@ -325,8 +341,9 @@ export function ProductPageView({ locale, onLocaleChange, product, phase, model,
               <CheckCircle2 aria-hidden="true" className="h-5 w-5 shrink-0 text-emerald-300" />
               {copy.deviceTitle}
             </h2>
-            <p className="type-body text-blue-50">{copy.deviceBody}</p>
-            {root && (
+            <p className="type-body text-blue-50">{didPath ? copy.deviceBodyCertnet : copy.deviceBody}</p>
+            {/* The pinned root anchors X.509 signers only; a DID-signed chain is anchored on CertNet (links per stage). */}
+            {root && !didPath && (
               <div className="type-body text-blue-50">
                 <p>{copy.rootLinkLead}</p>
                 <p className="mt-1 break-all font-mono text-sm text-white" translate="no">{root.fingerprint}</p>
@@ -432,7 +449,7 @@ export default function ProductPage({ pathname }: { pathname: string }) {
       setPhase('checking');
       const { view, eventsHttpStatus } = await loader.verifyProduct(product.gtin, product.serial);
       if (cancelled) return;
-      setModel(toProductPageModel(view, eventsHttpStatus));
+      setModel(toProductPageModel(view, eventsHttpStatus, CERTNET_CONFIG !== null));
       setPhase('done');
     })();
     return () => {

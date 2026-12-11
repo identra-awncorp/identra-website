@@ -6,6 +6,8 @@
 @source "../components/ProductPage.tsx";
 @source "../components/ProductStageItem.tsx";
 @source "../components/IdentraQrCode.tsx";
+@source "../components/CertNetRecordLinks.tsx";
+@source "../components/CertNetTestBuildMarker.tsx";
 
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;

@@ -30,6 +30,7 @@ import {
   type ProductPageModel,
   type StageRow,
 } from '../src/identra/productPage';
+import { PRODUCT_SAMPLE_SERIALS, productSampleSearch, productSampleSetFor } from '../src/identra/productJourneyDemo';
 import { PRODUCT_PAGE_TRANSLATIONS } from '../src/translations/ProductPageTranslations';
 
 interface Fixture {
@@ -572,4 +573,156 @@ test('UX-034 "checked at" carries the date; UX-035 the three check toggles have 
   assert.equal(names.length, 3);
   assert.equal(new Set(names).size, 3, names.join(' | '));
   assert.ok(names.every((name) => name.includes(vi.checksToggle + ': ')));
+});
+
+// ---- The DID trust path (ADR-0020 addendum): synthetic SDK results with the CertNet step 3 (`did_resolution`). ----
+
+const DID_ALL = ALL.map((id) => (id === 'certificate_chain' ? 'did_resolution' : id));
+const DIDS = ['did:certnet:testnet:0000000000000000000000000000a001', 'did:certnet:testnet:0000000000000000000000000000a002', 'did:certnet:testnet:0000000000000000000000000000a003'];
+const DID_NAMES = ['Công ty Sản xuất Mẫu CertNet (DEMO)', 'Trung tâm Kiểm định Mẫu CertNet (DEMO)', 'Công ty Phân phối Mẫu CertNet (DEMO)'];
+const STAGE_IDS = ['san_xuat', 'kiem_dinh', 'phan_phoi'] as const;
+const GATEWAY = 'https://api-certnet.awncorp.vn';
+type DidKind = 'ok' | 'revoked' | 'wrong_stage' | 'resolver_down' | 'registry_down' | 'no_path' | 'signature';
+const didChecks = (kind: DidKind): Check[] => {
+  const at = (id: string, check: Check, skipAfter = false) => DID_ALL.map((name, i) => (name === id ? check : skipAfter && i > DID_ALL.indexOf(id) ? skip(name) : pass(name)));
+  switch (kind) {
+    case 'ok': return DID_ALL.map(pass);
+    case 'revoked': return at('status', fail('status', 'REVOKED'));
+    case 'wrong_stage': return DID_ALL.map((name) => (name === 'issuer_trust' ? fail(name, 'ISSUER_NOT_TRUSTED') : name === 'status' ? skip(name) : pass(name)));
+    case 'registry_down': return DID_ALL.map((name) => (name === 'issuer_trust' ? fail(name, 'TRUST_LIST_UNAVAILABLE') : name === 'status' ? skip(name) : pass(name)));
+    case 'resolver_down': return at('did_resolution', fail('did_resolution', 'DID_RESOLUTION_UNAVAILABLE'), true);
+    case 'no_path': return at('did_resolution', fail('did_resolution', 'DID_RESOLUTION_FAILED', 'the DID trust path is not configured'), true);
+    case 'signature': return at('signature', fail('signature', 'SIGNATURE_INVALID'), true);
+  }
+};
+/** What the SDK hands out: a didEvent only when every check but `status` passed. */
+const didView = (kinds: DidKind[]): ProductView => {
+  const events = kinds.map((kind, index) => {
+    const checks = didChecks(kind);
+    const shown = checks.every((c) => c.ok || c.id === 'status');
+    return {
+      index, ok: kind === 'ok', checks,
+      ...(shown ? { didEvent: { congDoan: STAGE_IDS[index]!, thoiDiem: '2026-11-10T03:12:00Z', diaDiem: `Kho ${index + 1}`, moTa: `Công đoạn ${index + 1}`, maSanPham: `(01)${GTIN}(21)SN-2026-100001`, issuerDid: DIDS[index]!, issuerDisplayName: DID_NAMES[index]! } } : {}),
+    };
+  });
+  const allOk = events.every((e) => e.ok);
+  const state = allOk ? (kinds.length === 3 ? 'verified' : 'in_progress') : 'failed';
+  const firstBad = events.find((e) => !e.ok);
+  const result = {
+    state, ok: state === 'verified', complete: state === 'verified',
+    code: firstBad ? firstBad.checks.find((c) => !c.ok && c.code !== 'SKIPPED')!.code : null,
+    missingStages: state === 'in_progress' ? STAGE_IDS.slice(kinds.length) : [],
+    events,
+  } as unknown as ProductChainResult;
+  return { state: 'ok', gtin: GTIN, serial: 'SN-2026-100001', verifiedAt: new Date(fixture.now).toISOString(), result };
+};
+const renderDidPage = (model: ProductPageModel, locale: ProductLocale = 'vi', certnetTestBuild = false) =>
+  renderToStaticMarkup(createElement(ProductPageView, { locale, onLocaleChange: () => {}, product: { gtin: GTIN, serial: 'SN-2026-100001' }, phase: 'done', model, onRecheck: () => {}, root: { fingerprint: 'AA:BB', downloadPath: '/trust/identra-root-ca.pem' }, certnetTestBuild, certnetGateway: GATEWAY }));
+const AMBER = /\b(bg-amber-50|bg-amber-100)\b/;
+
+test('DID chain verified: green, each stage names the CertNet name with its note, the full DID and "Check on CertNet" for its own stage type', () => {
+  const model = checked(toProductPageModel(didView(['ok', 'ok', 'ok']), null, true));
+  assert.equal(model.verdict, 'verified');
+  assert.equal(model.didPath, true);
+  assert.deepEqual(model.rows.map((row) => row.didEvent?.issuerDid), DIDS);
+  const html = renderDidPage(model);
+  assert.equal(verdictOf(html).verdict, 'verified');
+  for (const [i, stage] of STAGE_IDS.entries()) {
+    assert.ok(html.includes(`<bdi class="font-semibold" data-testid="product-signer-name">${DID_NAMES[i]}</bdi>`), DID_NAMES[i]);
+    assert.ok(html.includes(`data-testid="product-signer-did">${DIDS[i]}</dd>`), `full DID ${DIDS[i]}`);
+    const vct = encodeURIComponent(`https://identra.awncorp.vn/vct/su-kien-vong-doi/v1/cong-doan/${stage}`);
+    assert.ok(html.includes(`href="${GATEWAY}/v1/trust-registry/issuers/${encodeURIComponent(DIDS[i]!)}?vcType=${vct}"`), `recognition link of ${stage}`);
+    assert.ok(html.includes(`href="${GATEWAY}/v1/dids/${encodeURIComponent(DIDS[i]!)}"`), `DID document link of ${stage}`);
+  }
+  assert.equal((html.match(/data-testid="certnet-record-links"/g) ?? []).length, 3);
+  assert.equal((html.match(new RegExp(vi.certnetNameNote, 'g')) ?? []).length, 3);
+  assert.ok(html.includes(`${vi.signersLabel}: <span><bdi>${DID_NAMES[0]}</bdi></span>`), 'the identity card names the DID signers by their CertNet names');
+  // The device panel speaks of CertNet, not of Identra's root (which anchors no DID signer).
+  assert.ok(html.includes(vi.deviceBodyCertnet) && !html.includes(vi.deviceBody));
+  assert.ok(!html.includes('AA:BB') && !html.includes(vi.rootLinkLead));
+  assert.ok(!html.includes('data-testid="certnet-test-build"'), 'no marker outside a test build');
+  assert.ok(renderDidPage(model, 'vi', true).includes('data-testid="certnet-test-build"'), 'a test build marks the DID timeline');
+  const en = renderDidPage(model, 'en');
+  assert.ok(en.includes(PRODUCT_PAGE_TRANSLATIONS.en.signerDid) && en.includes(PRODUCT_PAGE_TRANSLATIONS.en.certnetNameNote));
+  // Without a CertNet name: the DID only, no name note.
+  const unnamed: StageRow = { ...model.rows[0]!, didEvent: { ...model.rows[0]!.didEvent!, issuerDisplayName: null } };
+  const row = renderRow(unnamed);
+  assert.ok(row.includes(DIDS[0]!) && !row.includes(vi.certnetNameNote) && !row.includes(`${vi.signedBy}</dt>`));
+});
+
+test('DID chain in progress and revoked: the revoked stage keeps its CertNet name and DID, in red', () => {
+  const progress = checked(toProductPageModel(didView(['ok', 'ok']), null, true));
+  assert.equal(progress.verdict, 'in_progress');
+  const revoked = checked(toProductPageModel(didView(['ok', 'revoked', 'ok']), null, true));
+  assert.deepEqual(revoked.rows.map((row) => row.outcome), ['ok', 'revoked', 'ok']);
+  const html = renderDidPage(revoked);
+  assert.equal(verdictOf(html).body, 'Ở công đoạn kiểm định: Bên ký đã thu hồi bản ghi này.');
+  const step = renderRow(revoked.rows[1]!);
+  assert.ok(step.includes(DID_NAMES[1]!) && step.includes(DIDS[1]!));
+  assert.match(stepsOf(step)[0]!.marker, /\bbg-rose-700\b/);
+});
+
+test('DID wrong stage: ISSUER_NOT_TRUSTED on the CertNet path is red "not recognised on CertNet for this stage", with nothing of the event', () => {
+  const model = checked(toProductPageModel(didView(['ok', 'wrong_stage']), null, true));
+  assert.equal(model.verdict, 'failed');
+  assert.deepEqual([model.rows[1]!.outcome, model.rows[1]!.reasonKey], ['untrusted', 'CERTNET_ISSUER_NOT_TRUSTED']);
+  assert.deepEqual(model.firstProblem, { stage: 'kiem_dinh', outcome: 'untrusted', reasonKey: 'CERTNET_ISSUER_NOT_TRUSTED' });
+  const html = renderDidPage(model);
+  assert.equal(verdictOf(html).body, `Ở công đoạn kiểm định: ${vi.reasons.CERTNET_ISSUER_NOT_TRUSTED}`);
+  assert.equal(vi.reasons.CERTNET_ISSUER_NOT_TRUSTED, 'Bên ký không được công nhận trên CertNet cho công đoạn này.');
+  const step = renderRow(model.rows[1]!);
+  assert.ok(!step.includes('certnet-record-links') && !step.includes('product-signer-did'), 'no signer from an unrecognised step');
+  assert.match(step, /data-check="failed"[^>]*>[\s\S]*?Bên ký được công nhận trên CertNet cho công đoạn này/);
+});
+
+test('CertNet not answering (DID document or registry): amber "could not check" naming CertNet, never green, never red', () => {
+  for (const kinds of [['resolver_down', 'resolver_down', 'resolver_down'], ['ok', 'registry_down', 'ok'], ['registry_down', 'resolver_down']] as DidKind[][]) {
+    const model = checked(toProductPageModel(didView(kinds), null, true));
+    assert.deepEqual([model.verdict, model.uncheckedCause], ['unchecked', 'certnet'], kinds.join());
+    const html = renderDidPage(model);
+    const verdict = verdictOf(html);
+    assert.deepEqual([verdict.tone, verdict.body], ['neutral', vi.uncheckedCertnet], kinds.join());
+    assert.ok(!RED.test(html), `${kinds.join()}: nothing red`);
+    assert.ok(!GREEN.test(verdict.className), `${kinds.join()}: no green panel`);
+    for (const row of model.rows.filter((r) => r.outcome !== 'ok' && r.outcome !== 'missing')) {
+      assert.equal(row.outcome, 'unchecked');
+      assert.ok(row.checks.every((c) => c.outcome !== 'failed'), `${kinds.join()}: no failed check row`);
+    }
+    assert.match(html, AMBER);
+  }
+  assert.equal(verdictOf(renderDidPage(checked(toProductPageModel(didView(['resolver_down']), null, true)), 'en')).body, PRODUCT_PAGE_TRANSLATIONS.en.uncheckedCertnet);
+  // A proven problem still wins over CertNet being down.
+  const mixed = checked(toProductPageModel(didView(['ok', 'signature', 'resolver_down']), null, true));
+  assert.equal(mixed.verdict, 'failed');
+});
+
+test('a DID-signed record on a build without CertNet: amber "this page does not look up CertNet", not "fake"; with CertNet the same code is a proven failure', () => {
+  const off = checked(toProductPageModel(didView(['no_path', 'no_path', 'no_path'])));
+  assert.deepEqual([off.verdict, off.uncheckedCause], ['unchecked', 'certnet_off']);
+  const html = renderDidPage(off);
+  assert.deepEqual([verdictOf(html).tone, verdictOf(html).body], ['neutral', vi.uncheckedCertnetOff]);
+  assert.ok(!RED.test(html));
+  const on = checked(toProductPageModel(didView(['no_path']), null, true));
+  assert.deepEqual([on.verdict, on.rows[0]!.reasonKey], ['failed', 'DID_RESOLUTION_FAILED']);
+});
+
+test('X.509 codes keep their sentences: the CertNet wording appears only on DID-signed steps', () => {
+  const x509 = checked(toProductPageModel(syntheticView(['ok', 'untrusted'], undefined), null, true));
+  assert.deepEqual([x509.rows[1]!.reasonKey, x509.didPath], ['ISSUER_NOT_TRUSTED', false]);
+  const down = checked(toProductPageModel(syntheticView(['trust_down'], undefined), null, true));
+  assert.equal(down.uncheckedCause, 'trust_list');
+});
+
+test('product demo samples: CertNet by default in a build with CertNet, ?mau=x509 for the X.509 ones; one set and no parameter without CertNet', () => {
+  const q = (search: string) => new URLSearchParams(search);
+  assert.equal(productSampleSetFor(q(''), true), 'certnet');
+  assert.equal(productSampleSetFor(q('?mau=certnet'), true), 'certnet');
+  assert.equal(productSampleSetFor(q('?mau=anything'), true), 'certnet');
+  assert.equal(productSampleSetFor(q('?mau=x509'), true), 'x509');
+  for (const search of ['', '?mau=certnet', '?mau=x509']) assert.equal(productSampleSetFor(q(search), false), 'x509', search);
+  assert.equal(productSampleSearch('x509', true), '?mau=x509');
+  assert.equal(productSampleSearch('certnet', true), '?mau=certnet');
+  assert.equal(productSampleSearch('certnet', false), '');
+  assert.deepEqual(PRODUCT_SAMPLE_SERIALS.certnet, ['SN-2026-100001', 'SN-2026-100002', 'SN-2026-100003', 'SN-2026-100004']);
+  assert.deepEqual(PRODUCT_SAMPLE_SERIALS.x509, ['SN-2026-000001', 'SN-2026-000002', 'SN-2026-000003', 'SN-2026-000004']);
 });

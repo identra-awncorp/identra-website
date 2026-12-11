@@ -28,11 +28,12 @@ import {
   type WalletLocale,
   type WalletScreen,
 } from '../../identra/demoWalletModel';
+import { VERIFIER_ROLE_TYPE } from '../../identra/config';
 import { certNetIssuerId, formatCountdown, secondsUntil } from '../../identra/verifierSession';
 import { DEMO_WALLET_PANEL_TRANSLATIONS, type DemoWalletPanelCopy } from '../../translations/demo/DemoWalletPanelTranslations';
 import CertNetRecordLinks from '../CertNetRecordLinks';
 import CertNetTestBuildMarker, { CERTNET_TEST_BUILD } from '../CertNetTestBuildMarker';
-import IdentraIssuerId, { IssuerNameText } from '../IdentraIssuerId';
+import IdentraIssuerId, { IssuerIdText, IssuerNameText } from '../IdentraIssuerId';
 
 // The web trial wallet as a phone-shaped panel, laid out after the Identra app's wallet screens
 // (identra-app .review/wallet). Its behaviour lives in createWalletController (demoWalletModel.ts, tested);
@@ -203,7 +204,7 @@ function Working({ text, testId, slowText }: { text: string; testId: string; slo
 }
 
 /** "Could not be checked right now" is amber, as in the employer result; every other problem is a refusal. */
-const UNCHECKED_PROBLEMS: readonly string[] = ['verifierCouldNotCheck', 'certnetUnavailable', 'trustListUnavailable', 'notSent', 'tokenNoAnswer'];
+const UNCHECKED_PROBLEMS: readonly string[] = ['verifierCouldNotCheck', 'certnetUnavailable', 'trustListUnavailable', 'requestCertnetUnavailable', 'notSent', 'tokenNoAnswer'];
 
 function Problem({ text, testId, problem }: { text: string; testId: string; problem?: string }) {
   const unchecked = problem !== undefined && UNCHECKED_PROBLEMS.includes(problem);
@@ -620,7 +621,7 @@ export default function DemoWalletPanel({ locale, inbox, generation, clockOffset
     );
   } else if (screen.name === 'requestConsent') {
     const view = consentView(screen.request, held, screen.optionIndex, locale, screen.delivered);
-    body = <RequestConsent screen={screen} view={view} held={held} copy={copy} fieldList={fieldList} documentName={documentName} time={time} clockOffsetMs={clockOffsetMs} />;
+    body = <RequestConsent screen={screen} view={view} held={held} copy={copy} fieldList={fieldList} documentName={documentName} time={time} clockOffsetMs={clockOffsetMs} locale={locale} />;
     actions = <RequestConsentActions screen={screen} view={view} copy={copy} fieldList={fieldList} controller={controller} />;
   } else if (screen.name === 'requestSent') {
     body = (
@@ -788,6 +789,7 @@ export function RequestConsent({
   documentName,
   time,
   clockOffsetMs,
+  locale,
 }: {
   screen: Extract<WalletScreen, { name: 'requestConsent' }>;
   view: ReturnType<typeof consentView>;
@@ -797,6 +799,8 @@ export function RequestConsent({
   documentName: (vct: string) => string;
   time: Intl.DateTimeFormat;
   clockOffsetMs: number;
+  /** For the "Check on CertNet" records of a verifier identified on CertNet. */
+  locale?: WalletLocale;
 }) {
   const now = useNow();
   const { request } = screen;
@@ -810,7 +814,7 @@ export function RequestConsent({
         {view.trusted ? (
           <span className="type-body-sm inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-slate-800" data-testid="wallet-verifier-trusted">
             <ShieldCheck aria-hidden="true" className="h-4 w-4 text-emerald-600" />
-            {copy.verifiedMark}
+            {view.verifierDid ? copy.verifiedMarkCertNet : copy.verifiedMark}
           </span>
         ) : <span />}
         <span className="type-body-sm rounded-full bg-white px-3 py-1 tabular-nums text-slate-700">
@@ -822,6 +826,13 @@ export function RequestConsent({
           <p className={`type-featured-title text-[#0F1E36] ${apiText}`} data-testid="wallet-verifier-name">
             {view.verifierName ? fill(copy.wantsToSee, { name: view.verifierName }) : copy.wantsToSeeUnnamed}
           </p>
+          {view.verifierDid && (
+            <div className="type-body-sm space-y-1 text-slate-600" data-testid="wallet-verifier-certnet">
+              <p className="text-slate-700"><IssuerIdText value={view.verifierDid} testId="wallet-verifier-did" /></p>
+              <p>{view.verifierName ? copy.verifierCertNetNamed : copy.verifierCertNetUnnamed}</p>
+              {locale && <CertNetRecordLinks did={view.verifierDid} vcType={VERIFIER_ROLE_TYPE} language={locale} role="verifier" />}
+            </div>
+          )}
           {view.purpose && <p className={`type-body text-slate-600 ${apiText}`} data-testid="wallet-purpose">{fill(copy.purpose, { purpose: view.purpose })}</p>}
         </div>
       ) : (

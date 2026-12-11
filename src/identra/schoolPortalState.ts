@@ -6,6 +6,7 @@
 import type { SchoolPortalPageCopy } from '../translations/SchoolPortalPageTranslations';
 import { CERTNET_ACCOUNT_PREFIX, SAMPLE_CERTNET_ISSUER, SAMPLE_ISSUER } from './config';
 import type {
+  CertNetWrite,
   CredentialOffer,
   CredentialStatus,
   IssuedCredential,
@@ -243,8 +244,8 @@ export type CredentialsEvent =
   | { type: 'loadMore' }
   | { type: 'moreLoaded'; items: IssuedCredential[]; nextCursor: string | null }
   | { type: 'moreFailed'; problem: LoadProblem }
-  /** Applies the server's answer to a status change, never a guess. */
-  | { type: 'statusChanged'; id: string; status: CredentialStatus };
+  /** Applies the server's answer to a status change, never a guess; `certnet`: its write on CertNet, when the answer said. */
+  | { type: 'statusChanged'; id: string; status: CredentialStatus; certnet?: CertNetWrite };
 
 export const CREDENTIALS_LOADING: CredentialsState = { phase: 'loading', items: null, nextCursor: null };
 
@@ -270,7 +271,7 @@ export const credentialsReducer = (state: CredentialsState, event: CredentialsEv
       return {
         ...state,
         items: state.items.map((item) => (item.id === event.id
-          ? { ...item, status: event.status, canRevoke: item.canRevoke && event.status !== 'revoked' }
+          ? { ...item, status: event.status, canRevoke: item.canRevoke && event.status !== 'revoked', ...(event.certnet && { certnet: event.certnet }) }
           : item)),
       } as CredentialsState;
     default:
@@ -321,25 +322,27 @@ export const confirmReducer = <T>(state: ConfirmState<T>, event: ConfirmEvent<T>
 
 /** How often an open list rereads itself while its tab is visible. */
 export const AUTO_RELOAD_MS = 30_000;
+/** How often a list holding a revocation CertNet has not confirmed yet rereads itself (the write takes a few seconds). */
+export const CERTNET_PENDING_RELOAD_MS = 5_000;
 
 type VisibilitySource = Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'>;
 
 /**
  * Keeps a list current while the person looks at it: `reload` runs when the tab becomes visible again and every
- * 30 s while it is visible, never while `paused()` (a confirmation dialog is open). Returns the stop function.
+ * `intervalMs` (30 s) while it is visible, never while `paused()` (a confirmation dialog is open). Returns the stop function.
  */
-export const startAutoReload = (reload: () => void, paused: () => boolean, source: VisibilitySource = document): (() => void) => {
+export const startAutoReload = (reload: () => void, paused: () => boolean, source: VisibilitySource = document, intervalMs = AUTO_RELOAD_MS): (() => void) => {
   let timer: ReturnType<typeof setInterval> | undefined;
   const run = () => {
     if (source.visibilityState === 'visible' && !paused()) reload();
   };
   const onChange = () => {
     clearInterval(timer);
-    timer = source.visibilityState === 'visible' ? setInterval(run, AUTO_RELOAD_MS) : undefined;
+    timer = source.visibilityState === 'visible' ? setInterval(run, intervalMs) : undefined;
     run();
   };
   source.addEventListener('visibilitychange', onChange);
-  if (source.visibilityState === 'visible') timer = setInterval(run, AUTO_RELOAD_MS);
+  if (source.visibilityState === 'visible') timer = setInterval(run, intervalMs);
   return () => {
     clearInterval(timer);
     source.removeEventListener('visibilitychange', onChange);
@@ -361,6 +364,19 @@ export const actionsFor = (status: CredentialStatus, canRevoke: boolean): Status
   if (status === 'suspended') return ['restore', ...revoke];
   return [];
 };
+
+/**
+ * What a revoked diploma whose status lives on CertNet may claim (ADR-0020 addendum, A7): `confirmed` only once CertNet
+ * holds it; `pending` while it is being written (also before the server reports any write: never claim more than the
+ * server knows); `failed` when CertNet refused it, so verifiers reading CertNet still see the diploma as active. Null for
+ * a diploma that is not revoked or whose status lives in Identra's own list (the existing wording).
+ */
+export const certNetRevocation = (item: Pick<IssuedCredential, 'status' | 'certnet'>): CertNetWrite | null =>
+  item.status !== 'revoked' || item.certnet === undefined ? null : item.certnet ?? 'pending';
+
+/** A list in which a revocation still waits for CertNet: it rereads itself often until CertNet answers. */
+export const awaitsCertNet = (items: readonly Pick<IssuedCredential, 'status' | 'certnet'>[] | null): boolean =>
+  items?.some((item) => certNetRevocation(item) === 'pending') ?? false;
 
 /** Tells two copies of the same student's diploma apart in the registrar's list: the last 6 characters of the id. */
 export const shortCredentialId = (id: string): string => id.slice(-6);

@@ -13,6 +13,7 @@ import { getLocalizedRecord } from '../utils/i18nRuntime';
  * "Check on CertNet" (ADR-0020): beside an issuer recognised through CertNet, links to the gateway's public records for
  * it (its DID document and its recognition for `vcType`), so an outsider can compare the signing key and the recognition
  * themselves. Renders nothing without a gateway (a build without CertNet). `gatewayUrl`: defaults to this build's.
+ * `role="verifier"`: the same records for a verifier (`vcType` VERIFIER_ROLE_TYPE), worded for the one asking.
  */
 export default function CertNetRecordLinks({
   did,
@@ -20,16 +21,19 @@ export default function CertNetRecordLinks({
   language,
   gatewayUrl = CERTNET_CONFIG ? certNetPublicUrl(CERTNET_CONFIG) : null,
   className = '',
+  role = 'issuer',
 }: {
   did: string;
   vcType: string;
   language: string;
   gatewayUrl?: string | null;
   className?: string;
+  role?: 'issuer' | 'verifier';
 }) {
   const headingId = useId();
   if (!gatewayUrl) return null;
-  const copy = getLocalizedRecord(CERTNET_RECORD_LINKS_TRANSLATIONS, language as keyof typeof CERTNET_RECORD_LINKS_TRANSLATIONS, 'CERTNET_RECORD_LINKS_TRANSLATIONS');
+  const all = getLocalizedRecord(CERTNET_RECORD_LINKS_TRANSLATIONS, language as keyof typeof CERTNET_RECORD_LINKS_TRANSLATIONS, 'CERTNET_RECORD_LINKS_TRANSLATIONS');
+  const copy = role === 'verifier' ? { ...all, ...all.verifier } : all;
   const urls = certNetRecordUrls(gatewayUrl, did, vcType);
   const link = (href: string, label: string, testId: string) => (
     <li>
@@ -46,7 +50,7 @@ export default function CertNetRecordLinks({
     </li>
   );
   return (
-    <section aria-labelledby={headingId} className={`type-body-sm rounded-2xl bg-[#EEF1FF] px-4 py-3 text-left font-normal text-slate-700 ${className}`} data-testid="certnet-record-links">
+    <section aria-labelledby={headingId} className={`type-body-sm rounded-2xl bg-[#EEF1FF] px-4 py-3 text-left font-normal text-slate-700 ${className}`} data-testid="certnet-record-links" data-role={role}>
       <p id={headingId} className="font-semibold text-[#0F1E36]">{copy.title}</p>
       <ul className="mt-1 space-y-1">
         {link(urls.didDocument, copy.didDocument, 'certnet-record-did')}

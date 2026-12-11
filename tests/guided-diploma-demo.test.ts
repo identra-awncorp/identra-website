@@ -130,7 +130,7 @@ test('without CertNet in the build the run parameter is ignored: always the firs
   for (const search of ['', '?truong=certnet', '?truong=CERTNET', '?truong=x509']) {
     assert.equal(guidedRunFor(new URLSearchParams(search), CERTNET_CONFIG !== null), 'x509');
   }
-  assert.deepEqual(GUIDED_RUNS.x509, { issuer: 'truong-mau', account: 'sv001' });
+  assert.deepEqual(GUIDED_RUNS.x509, { issuer: 'truong-mau', account: 'sv001', verifier: 'nha-tuyen-dung-mau' });
   assert.equal(guidedRunSearch('x509'), '', 'no parameter in links of such a build');
   assert.equal(guidedRunSearch('certnet', false), '');
 });
@@ -140,7 +140,7 @@ test('with CertNet in the build the CertNet school\'s sample student runs by def
   assert.equal(guidedRunFor(new URLSearchParams('?truong=certnet'), true), 'certnet');
   assert.equal(guidedRunFor(new URLSearchParams('?truong=other'), true), 'certnet');
   assert.equal(guidedRunFor(new URLSearchParams('?truong=x509'), true), 'x509');
-  assert.deepEqual(GUIDED_RUNS.certnet, { issuer: 'truong-mau-certnet', account: 'cn-sv001' });
+  assert.deepEqual(GUIDED_RUNS.certnet, { issuer: 'truong-mau-certnet', account: 'cn-sv001', verifier: 'nha-tuyen-dung-certnet' });
   assert.equal(guidedRunSearch('certnet', true), '?truong=certnet');
   assert.equal(guidedRunSearch('x509', true), '?truong=x509');
   for (const run of ['x509', 'certnet'] as const) {
@@ -168,13 +168,17 @@ for (const locale of ['vi', 'en'] as const) {
     assert.equal(certnet.steps.receive.instructions.length, copy.steps.receive.instructions.length);
     // Everything else is the default run's copy.
     assert.equal(certnet.steps.apply, copy.steps.apply);
-    assert.equal(certnet.happenedRevoke, copy.happenedRevoke);
     assert.equal(certnet.title, copy.title);
+    // The employer is recognised through CertNet by its DID, and a revocation on CertNet is not claimed before CertNet confirms it.
+    assert.ok(certnet.qrBeats.some((line) => line.includes('CertNet')) && !certnet.qrBeats.some((line) => listOrCertificate.test(line) || /danh sách được công nhận|list of recognised/.test(line)));
+    assert.equal(certnet.qrBeats.length, copy.qrBeats.length);
+    assert.ok(certnet.happenedRevoke.some((line) => line.includes('CertNet')) && !certnet.happenedRevoke.some((line) => /thấy ngay|sees it at once/.test(line)));
+    assert.ok(!/truy về chứng thư gốc|traces back to/.test(certnet.endRootBody), 'the employer\'s request is not signed under the root certificate in this run');
   });
 
   test(`${locale}: the run switch and the CertNet run are filled, without protocol words or claims`, () => {
     const texts = [...Object.values(copy.runSwitch), ...copy.certnetRun.receiveInstructions, copy.certnetRun.registry,
-      ...copy.certnetRun.happenedReceive, copy.certnetRun.contactChecks, copy.certnetRun.endRootTitle, copy.certnetRun.endRootBody,
+      ...copy.certnetRun.happenedReceive, ...copy.certnetRun.qrBeats, ...copy.certnetRun.happenedRevoke, copy.certnetRun.contactChecks, copy.certnetRun.endRootTitle, copy.certnetRun.endRootBody,
       copy.signInProblems.unusable, copy.signInProblems.school_not_here];
     for (const text of texts) {
       assert.ok(text.trim().length > 0);

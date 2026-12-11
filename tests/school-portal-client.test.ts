@@ -326,3 +326,16 @@ test('the CertNet school\'s registrar changes statuses under that school\'s path
   await api.changeCredentialStatus('tok', 'c1', 'suspended');
   assert.equal(calls[0]?.url, 'https://api.example.test/v1/issuers/truong-mau-certnet/credentials/c1/status');
 });
+
+test('a school on CertNet: rows and status answers carry where the write on CertNet stands; anything else is not trusted', async () => {
+  const { parseCredentialPage, parseRevocation, parseStatusChange } = await import('../src/identra/schoolPortalClient');
+  const row = { id: 'cred-0000000001', studentCode: 'SV0001', studentName: 'A', issuedAt: '2026-12-12T00:00:00.000Z', status: 'revoked', canRevoke: false };
+  const page = (extra: Record<string, unknown>) => parseCredentialPage({ items: [{ ...row, ...extra }], nextCursor: null }).items[0]!;
+  assert.equal('certnet' in page({}), false, 'X.509 rows: no field, as before');
+  for (const value of ['pending', 'confirmed', 'failed', null] as const) assert.equal(page({ certnet: value }).certnet, value);
+  assert.throws(() => page({ certnet: 'done' }), PortalApiError);
+  const change = { id: 'cred-0000000001', status: 'revoked', updatedAt: '2026-12-12T00:00:00.000Z' };
+  assert.equal(parseRevocation({ ...change, certnet: 'pending' }, change.id).certnet, 'pending');
+  assert.equal('certnet' in parseStatusChange(change, change.id), false);
+  assert.throws(() => parseStatusChange({ ...change, certnet: null }, change.id), PortalApiError, 'a status answer always says where it stands');
+});

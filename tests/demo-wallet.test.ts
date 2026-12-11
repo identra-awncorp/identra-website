@@ -751,3 +751,82 @@ test('UX-012, UX-013, UX-030, UX-032: the scroll area is a labelled focusable re
   }
   assert.ok(panel.includes("month: locale === 'vi' ? '2-digit' : 'short'"), 'UX-032: English spells the month, Vietnamese keeps the numbers');
 });
+
+// ---- A verifier identified by its DID on CertNet (ADR-0020 addendum 2026-12-12) ------------------------------
+
+const VERIFIER_DID = 'did:certnet:testnet:9Qe4VerifierDid0000000000';
+const didRequest = (verifier: ResolvedPresentation['verifier']) =>
+  ({ ...request, clientId: `decentralized_identifier:${VERIFIER_DID}`, verifier, ...(verifier.trusted ? {} : { warning: 'VERIFIER_NOT_TRUSTED' }) } as ResolvedPresentation);
+const renderConsent = (req: ResolvedPresentation, locale: 'vi' | 'en' = 'vi') => {
+  const held = [{ summary: { ...summary('c1', '2026-11-19T00:00:00Z', 'valid'), id: match.credentialId }, details: null }];
+  const screen = { name: 'requestConsent', request: req, optionIndex: 0, busy: false, problem: null, delivered: null } as const;
+  const view = consentView(req, held, 0, locale, null);
+  const copy = DEMO_WALLET_PANEL_TRANSLATIONS[locale];
+  const fieldList = (fields: readonly string[]) => fields.join(', ');
+  const controller = { share: async () => undefined, decline: async () => undefined, choose: () => undefined };
+  return {
+    view,
+    html: renderToStaticMarkup(createElement(RequestConsent, { screen, view, held, copy, fieldList, documentName: () => 'Bằng', time: new Intl.DateTimeFormat('vi-VN'), clockOffsetMs: 0, locale }))
+      + renderToStaticMarkup(createElement(RequestConsentActions, { screen, view, copy, fieldList, controller })),
+  };
+};
+
+test('share screen, a recognised verifier on CertNet: its CertNet name, its complete DID and how it was recognised; sharing works as for any recognised verifier', () => {
+  for (const locale of ['vi', 'en'] as const) {
+    const copy = DEMO_WALLET_PANEL_TRANSLATIONS[locale];
+    const { view, html } = renderConsent(didRequest({ trusted: true, ten: 'Nhà Tuyển Dụng Mẫu CertNet (DEMO)', did: VERIFIER_DID }), locale);
+    assert.equal(view.verifierDid, VERIFIER_DID);
+    assert.equal(view.verifierName, 'Nhà Tuyển Dụng Mẫu CertNet (DEMO)');
+    assert.equal(view.canShare, true);
+    assert.ok(html.includes('Nhà Tuyển Dụng Mẫu CertNet (DEMO)') && html.includes('data-testid="wallet-verifier-did"'), locale);
+    assert.ok(html.replace(/<wbr\/?>/g, '').includes(VERIFIER_DID), `${locale}: the DID complete`);
+    assert.ok(html.replaceAll('&#x27;', "'").includes(copy.verifierCertNetNamed) && html.includes(copy.verifiedMarkCertNet), locale);
+    assert.ok(!html.includes(copy.verifiedMark), `${locale}: not "recognised by Identra"`);
+  }
+  // Recognised but CertNet holds no name (the SDK then gives the DID as the name): the DID alone, said so.
+  const { view, html } = renderConsent(didRequest({ trusted: true, ten: VERIFIER_DID, did: VERIFIER_DID }));
+  assert.equal(view.verifierName, null);
+  assert.ok(html.includes(DEMO_WALLET_PANEL_TRANSLATIONS.vi.wantsToSeeUnnamed) && html.includes(DEMO_WALLET_PANEL_TRANSLATIONS.vi.verifierCertNetUnnamed));
+  // The X.509 verifier: no DID, as before.
+  assert.equal(renderConsent(request).view.verifierDid, null);
+  assert.ok(!renderConsent(request).html.includes('wallet-verifier-certnet'));
+});
+
+test('share screen, a DID verifier CertNet does not recognise: the unknown-verifier warning exactly as for any unknown verifier, nothing to share', () => {
+  const unknownDid = renderConsent(didRequest({ trusted: false }));
+  const unknownX509 = renderConsent({ ...request, verifier: { trusted: false }, warning: 'VERIFIER_NOT_TRUSTED' } as ResolvedPresentation);
+  assert.equal(unknownDid.html, unknownX509.html, 'the same screen');
+  assert.match(unknownDid.html, /data-testid="wallet-verifier-untrusted"/);
+  assert.ok(!unknownDid.html.includes(VERIFIER_DID) && !unknownDid.html.includes('wallet-share'));
+  assert.equal(unknownDid.view.canShare, false);
+  assert.equal(unknownDid.view.verifierDid, null);
+});
+
+test('opening a DID verifier\'s request while CertNet does not answer: "could not check who is asking, try again" in amber, nothing shared', () => {
+  for (const [code, didVerifier] of [['DID_RESOLUTION_UNAVAILABLE', true], ['TRUST_LIST_UNAVAILABLE', true], ['DID_RESOLUTION_UNAVAILABLE', false]] as const) {
+    const screen = walletReducer({ name: 'requestChecking' }, { type: 'requestRefused', code, didVerifier });
+    assert.deepEqual(screen, { name: 'requestFailed', problem: 'requestCertnetUnavailable', delivered: null }, `${code}/${didVerifier}`);
+  }
+  // Identra's list not answering for an X.509 verifier stays its own sentence.
+  assert.equal(requestProblemFor('TRUST_LIST_UNAVAILABLE', 'resolve'), 'trustListUnavailable');
+  for (const locale of ['vi', 'en'] as const) {
+    const text = DEMO_WALLET_PANEL_TRANSLATIONS[locale].problems.requestCertnetUnavailable;
+    assert.match(text, /CertNet/);
+    assert.match(text, locale === 'vi' ? /Chưa có gì được gửi; hãy thử lại/ : /Nothing was sent; try again/);
+  }
+});
+
+test('the CertNet path gives the wallet the status lists on CertNet, read through the gateway only, whole, with the last ETag', async () => {
+  let answer = () => new Response(JSON.stringify({ statusListId: 'identra-truong-mau-certnet-1', owner: 'certnet1owner', maxIndex: 1000, entries: { 7: 'revoked' } }), { headers: { etag: '"v1"' } });
+  const { calls, doFetch } = recordingFetch(() => answer());
+  const path = createCertNetPath(resolveCertNetConfig('https://gateway.certnet.example/api', 'testnet')!, createBrowserFetch(doFetch), { now: () => new Date() });
+  const list = await path.statusLists.fetchList('identra-truong-mau-certnet-1');
+  assert.equal(list?.entries.get(7), 'revoked');
+  assert.equal(calls[0]!.url, 'https://gateway.certnet.example/api/v1/credential-statuses/identra-truong-mau-certnet-1', 'the whole list, never ?index=');
+  assert.equal(calls[0]!.init.redirect, 'manual');
+  answer = () => new Response(null, { status: 304 });
+  assert.equal((await path.statusLists.fetchList('identra-truong-mau-certnet-1'))?.entries.get(7), 'revoked', 'a 304 answers the held copy');
+  assert.equal(new Headers(calls[1]!.init.headers).get('if-none-match'), '"v1"');
+  // The wallet accepts them (createWallet refuses anything that is not CertNetStatusLists).
+  assert.doesNotThrow(() => createDemoWallet({ apiOrigin: CANONICAL, apiUrl: CANONICAL, trustedRoots, certnet: resolveCertNetConfig('https://gateway.certnet.example', 'testnet') }));
+});

@@ -47,6 +47,13 @@ export interface CredentialOffer {
   serverTime: string;
 }
 
+/**
+ * Where the latest write of a credential's status on CertNet stands (ADR-0020 addendum 2026-12-12): `pending` queued or
+ * being written, `confirmed` read back from CertNet, `failed` refused for good (CertNet still holds the old status).
+ */
+export type CertNetWrite = 'pending' | 'confirmed' | 'failed';
+const CERTNET_WRITES = ['pending', 'confirmed', 'failed'] as const;
+
 export interface IssuedCredential {
   id: string;
   studentCode: string;
@@ -55,6 +62,11 @@ export interface IssuedCredential {
   status: CredentialStatus;
   /** The server's word on whether this session may revoke the item now; `false` once revoked. */
   canRevoke: boolean;
+  /**
+   * Only for a credential whose status lives on CertNet: its latest write there, null before any. Absent: the status
+   * lives in Identra's own list (X.509 issuers and earlier credentials), as before.
+   */
+  certnet?: CertNetWrite | null;
 }
 
 export interface CredentialPage {
@@ -73,6 +85,8 @@ export interface CredentialStatusChange {
   id: string;
   status: CredentialStatus;
   updatedAt: string;
+  /** Only for a credential whose status lives on CertNet: where the write of this change there stands. */
+  certnet?: CertNetWrite;
 }
 
 /** The closed list of error codes of vc-api.md section 2, plus what can go wrong before a code exists. */
@@ -248,6 +262,9 @@ export const parseCredentialPage = (raw: unknown): CredentialPage => {
         issuedAt: asDate(row.issuedAt, `items[${index}].issuedAt`),
         status,
         canRevoke: row.canRevoke as boolean,
+        ...(Object.hasOwn(row, 'certnet') && {
+          certnet: row.certnet === null ? null : asEnum(row.certnet, CERTNET_WRITES, `items[${index}].certnet`),
+        }),
       };
     }),
     nextCursor,
@@ -263,6 +280,7 @@ export const parseStatusChange = (raw: unknown, expectedId: string): CredentialS
     id: sameId(asId(body.id, 'id'), expectedId, 'id'),
     status: asEnum(body.status, CREDENTIAL_STATUSES, 'status'),
     updatedAt: asDate(body.updatedAt, 'updatedAt'),
+    ...(Object.hasOwn(body, 'certnet') && { certnet: asEnum(body.certnet, CERTNET_WRITES, 'certnet') }),
   };
 };
 

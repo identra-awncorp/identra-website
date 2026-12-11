@@ -14,11 +14,12 @@ import {
   focusById,
   isDialogOpen,
   portalClientFor,
+  useCertNetPendingReload,
   useSecondsUntilLocal,
   useStatusChange,
   useStudentOffer,
 } from '../../hooks/useSchoolPortal';
-import { CERTNET_CONFIG, IDENTRA_API_ORIGIN, IDENTRA_API_URL, SAMPLE_VERIFIER, SAMPLE_VERIFIER_SCENARIO } from '../../identra/config';
+import { CERTNET_CONFIG, IDENTRA_API_ORIGIN, IDENTRA_API_URL, SAMPLE_VERIFIER_SCENARIO } from '../../identra/config';
 import { DIPLOMA_FIELDS, isDiplomaField, type WalletInboxItem } from '../../identra/demoWalletModel';
 import {
   canView,
@@ -39,8 +40,9 @@ import {
   type GuidedStepId,
 } from '../../identra/guidedDiplomaDemo';
 import { PortalApiError, type IssuedCredential, type PortalSession } from '../../identra/schoolPortalClient';
-import { schoolCopyFor, signInProblemFor, type SignInProblem } from '../../identra/schoolPortalState';
+import { certNetRevocation, schoolCopyFor, signInProblemFor, type SignInProblem } from '../../identra/schoolPortalState';
 import {
+  createVerifierDidRecorder,
   firstFailure,
   formatCountdown,
   INITIAL_VERIFIER_STEP_STATE,
@@ -78,7 +80,9 @@ type StudentSession = Extract<PortalSession, { role: 'student' }>;
 type Locale2 = 'vi' | 'en';
 type Actor = 'school' | 'employer' | 'wallet';
 
-const verifierClient = createVerifierClient({ baseUrl: IDENTRA_API_URL, apiOrigin: IDENTRA_API_ORIGIN });
+// The verifier of the CertNet run is named by its DID too: read from the session answers on their way to the client.
+const verifierDids = createVerifierDidRecorder();
+const verifierClient = createVerifierClient({ baseUrl: IDENTRA_API_URL, apiOrigin: IDENTRA_API_ORIGIN, fetch: verifierDids.fetch });
 /** Beyond this the device clock is called wrong (the wallet allows 60 s of skew on a request's issue time). */
 const CLOCK_SKEW_NOTICE_MS = 60_000;
 
@@ -308,6 +312,8 @@ function ReceiveSignedIn({
 
 function EmployerCheck({
   variant,
+  verifier,
+  didVerifier,
   copy,
   dialogCopy,
   language,
@@ -322,6 +328,10 @@ function EmployerCheck({
   renderResult,
 }: {
   variant: 'apply' | 'again';
+  /** The employer of this run (GUIDED_RUNS). */
+  verifier: string;
+  /** The CertNet run's employer, identified by its DID: its result shows the DID with its name. */
+  didVerifier: boolean;
   copy: DiplomaGuidedDemoPageCopy;
   dialogCopy: ApplyJobVerifierDialogCopy;
   language: string;
@@ -363,8 +373,8 @@ function EmployerCheck({
     controllerRef.current = controller;
     setHandedOver(null);
     setDeclined(false);
-    void runVerifierSession(verifierClient, { verifier: SAMPLE_VERIFIER, scenario: SAMPLE_VERIFIER_SCENARIO }, { signal: controller.signal, dispatch });
-  }, []);
+    void runVerifierSession(verifierClient, { verifier, scenario: SAMPLE_VERIFIER_SCENARIO }, { signal: controller.signal, dispatch });
+  }, [verifier]);
   useEffect(() => () => controllerRef.current?.abort(), []);
 
   const waitingOffset = state.phase === 'waiting' ? state.clockOffsetMs : null;
@@ -488,7 +498,14 @@ function EmployerCheck({
       {(state.phase === 'verified' || state.phase === 'failed') && (
         <div className="space-y-4" data-testid={testId(variant, 'result')} data-ok={state.result.ok}>
           <div id={`guided-${variant}-outcome`} tabIndex={-1} className="focus:outline-none">
-            <ApplyJobVerifierResult result={state.result} copy={dialogCopy} language={language} verifierName={state.verifierName} showFailureHint={false} />
+            <ApplyJobVerifierResult
+              result={state.result}
+              copy={dialogCopy}
+              language={language}
+              verifierName={state.verifierName}
+              {...(didVerifier && { verifierDid: verifierDids.didOf(state.sessionId) })}
+              showFailureHint={false}
+            />
           </div>
           {renderResult?.(state.result)}
           {/* A check that did not pass (or, after the revocation, still passed) is tried again with a new request; the wallet stays (LG-06). */}
@@ -549,12 +566,18 @@ function RevokeOnSchoolSide({
   const revoke = useStatusChange<IssuedCredential>({
     idOf: (item) => item.id,
     perform: (item, signal) => portalClientFor(session.issuer).revokeCredential(session.token, item.id, signal),
-    onApplied: (id, status) => setItems((current) => current?.map((item) => (item.id === id ? { ...item, status, canRevoke: false } : item)) ?? current),
+    onApplied: (id, status, certnet) => setItems((current) => current?.map((item) => (item.id === id ? { ...item, status, canRevoke: false, ...(certnet && { certnet }) } : item)) ?? current),
     onSessionExpired,
     doneFocusId: 'guided-revoked-note',
   });
 
   const latestRevoked = latest?.status === 'revoked';
+  // A school on CertNet: the revocation is true for verifiers only once CertNet confirmed it; until then the list rereads itself.
+  const latestCertNet = latest ? certNetRevocation(latest) : null;
+  const waitingForCertNet = latestCertNet === 'pending' || latestCertNet === 'failed';
+  const reload = useCallback(() => void load(), [load]);
+  const notPaused = useCallback(() => false, []);
+  useCertNetPendingReload(items, reload, notPaused);
   useEffect(() => {
     if (latestRevoked) onRevoked();
   }, [latestRevoked, onRevoked]);
@@ -575,7 +598,9 @@ function RevokeOnSchoolSide({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3" data-testid="guided-diploma-row" data-status={latest.status}>
           <div className="min-w-0">
             <p className="type-body font-medium text-slate-900">{fill(copy.diplomaRow, { time: formatTime(latest.issuedAt), date: formatDate(latest.issuedAt) })}</p>
-            <p className="type-body-sm text-slate-600">{portalCopy.statusLabels[latest.status]}</p>
+            <p className={`type-body-sm ${waitingForCertNet ? 'font-medium text-amber-900' : 'text-slate-600'}`} data-testid="guided-diploma-status" data-certnet={latestCertNet ?? undefined}>
+              {latestCertNet ? portalCopy.certnetRevocation[latestCertNet] : portalCopy.statusLabels[latest.status]}
+            </p>
           </div>
           {latest.canRevoke && (
             <button
@@ -589,8 +614,17 @@ function RevokeOnSchoolSide({
           )}
         </div>
       )}
-      <p id="guided-revoked-note" tabIndex={-1} role="status" aria-live="polite" className={latestRevoked ? 'type-body font-medium text-[#0F1E36] focus:outline-none' : 'sr-only'} data-testid={latestRevoked ? 'guided-revoked-note' : undefined}>
-        {latestRevoked ? copy.revokedNote : ''}
+      <p
+        id="guided-revoked-note"
+        tabIndex={-1}
+        role="status"
+        aria-live="polite"
+        className={latestRevoked ? `type-body font-medium focus:outline-none ${waitingForCertNet ? 'text-amber-900' : 'text-[#0F1E36]'}` : 'sr-only'}
+        data-testid={latestRevoked ? 'guided-revoked-note' : undefined}
+        data-certnet={latestRevoked && waitingForCertNet ? latestCertNet : undefined}
+      >
+        {/* Until CertNet confirmed it, no sentence says the diploma is revoked for the employer. */}
+        {latestRevoked ? (waitingForCertNet ? portalCopy.certnetRevocationHints[latestCertNet] : copy.revokedNote) : ''}
       </p>
       <p className="type-body-sm text-slate-600">{portalCopy.timingNote}</p>
       {isDialogOpen(revoke.state) && (
@@ -940,6 +974,8 @@ export default function DiplomaGuidedDemoPage() {
           </div>
           <EmployerCheck
             variant="apply"
+            verifier={school.verifier}
+            didVerifier={run === 'certnet'}
             copy={copy}
             dialogCopy={dialogCopy}
             language={locale}
@@ -1004,6 +1040,8 @@ export default function DiplomaGuidedDemoPage() {
           ) : (
             <EmployerCheck
               variant="again"
+              verifier={school.verifier}
+              didVerifier={run === 'certnet'}
               copy={copy}
               dialogCopy={dialogCopy}
               language={locale}

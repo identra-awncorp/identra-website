@@ -143,6 +143,8 @@ export const WALLET_PROBLEMS = [
   'requestExpired',
   'verifierUntrusted',
   'trustListUnavailable',
+  /** At opening a request of a verifier identified on CertNet: CertNet did not answer, so who asks is not known; nothing can be shared, try again. */
+  'requestCertnetUnavailable',
   'certificateInvalid',
   'submitNetwork',
   'submitVerifierError',
@@ -211,7 +213,8 @@ export const acceptProblemFor = (result: AcceptFailure): WalletProblem => {
   return offerProblemFor(result.code);
 };
 
-export const requestProblemFor = (code: WalletErrorCode, stage: 'resolve' | 'submit'): WalletProblem => {
+/** `didVerifier`: the request names a verifier by its DID (CertNet): its registry not answering is CertNet's, not Identra's list. */
+export const requestProblemFor = (code: WalletErrorCode, stage: 'resolve' | 'submit', didVerifier = false): WalletProblem => {
   if (stage === 'submit') {
     switch (code) {
       case 'NETWORK_ERROR': return 'submitNetwork';
@@ -226,6 +229,7 @@ export const requestProblemFor = (code: WalletErrorCode, stage: 'resolve' | 'sub
       default: return 'other';
     }
   }
+  if (code === 'DID_RESOLUTION_UNAVAILABLE' || (didVerifier && code === 'TRUST_LIST_UNAVAILABLE')) return 'requestCertnetUnavailable';
   switch (code) {
     case 'REQUEST_INVALID':
     case 'ALG_NOT_ALLOWED': return 'requestInvalid';
@@ -323,6 +327,9 @@ export const pinnedShare = (request: ResolvedPresentation): DeliveredShare | nul
   return set ? { credentialId: pinned.credentialId, claimSetIndex: pinned.claimSetIndex, fields: orderFields(set.claims) } : null;
 };
 
+/** The client_id prefix of a verifier identified by its DID on CertNet (OpenID4VP 1.0 section 5.9.3). */
+const DID_CLIENT_ID_PREFIX = 'decentralized_identifier:';
+
 /** The request a QR names, as the SDK keys its pin (verifier and request address); the text itself when it does not parse. */
 export const requestKey = (text: string): string => {
   try {
@@ -367,7 +374,8 @@ export type WalletEvent =
   | { type: 'checkRequest' }
   /** `delivered`: a share of this request already reached the verifier; the screen opens locked to it. */
   | { type: 'requestResolved'; request: ResolvedPresentation; delivered?: DeliveredShare | null }
-  | { type: 'requestRefused'; code: WalletErrorCode }
+  /** `didVerifier`: the request's client_id is a DID (`decentralized_identifier:`). */
+  | { type: 'requestRefused'; code: WalletErrorCode; didVerifier?: boolean }
   /** A request that already reached the verifier and cannot be sent again; `fields`: what it holds. */
   | { type: 'requestUsedUp'; fields: string[] | null }
   | { type: 'chooseOption'; optionIndex: number }
@@ -421,7 +429,7 @@ export const walletReducer = (state: WalletScreen, event: WalletEvent): WalletSc
         ? { name: 'requestConsent', request: event.request, optionIndex: null, busy: false, problem: event.delivered ? (event.delivered.maybeSent ? 'sentMaybeBefore' : 'verifierCouldNotCheck') : null, delivered: event.delivered ?? null }
         : state;
     case 'requestRefused':
-      return state.name === 'requestChecking' ? { name: 'requestFailed', problem: requestProblemFor(event.code, 'resolve'), delivered: null } : state;
+      return state.name === 'requestChecking' ? { name: 'requestFailed', problem: requestProblemFor(event.code, 'resolve', event.didVerifier), delivered: null } : state;
     case 'requestUsedUp':
       return state.name === 'requestChecking' ? { name: 'requestFailed', problem: 'requestUsedUp', delivered: event.fields } : state;
     case 'chooseOption':
@@ -482,6 +490,11 @@ export interface ConsentView {
   trusted: boolean;
   /** The verifier's trust-list name and stated purpose: only for a trusted verifier, never what an unknown party claims. */
   verifierName: string | null;
+  /**
+   * A trusted verifier identified on CertNet: its complete DID, always shown with its name (`verifierName`: the name the
+   * CertNet trust registry holds, or null when it holds none). Null on X.509.
+   */
+  verifierDid: string | null;
   purpose: string | null;
   match: PresentationMatch | null;
   summary: CredentialSummary | null;
@@ -522,7 +535,8 @@ export const consentView = (
   const leaving = selected ? selected.fields : requested;
   return {
     trusted,
-    verifierName: request.verifier.trusted ? safeText(request.verifier.ten) : null,
+    verifierName: !request.verifier.trusted || request.verifier.ten === request.verifier.did ? null : safeText(request.verifier.ten),
+    verifierDid: request.verifier.trusted ? certNetIssuerId(request.verifier.did) : null,
     purpose: trusted ? purposeText(request.purpose, locale) : null,
     match: chosen?.match ?? null,
     summary: chosen?.summary ?? null,
@@ -724,7 +738,7 @@ export const createWalletController = (
             // Sent as often as allowed, or closed: say so, and what it already holds.
             dispatch({ type: 'requestUsedUp', fields: before.fields });
           } else {
-            dispatch({ type: 'requestRefused', code: result.code });
+            dispatch({ type: 'requestRefused', code: result.code, didVerifier: key.startsWith(DID_CLIENT_ID_PREFIX) });
           }
           reportBlocked();
         });

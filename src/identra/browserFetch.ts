@@ -6,7 +6,7 @@
 // The browser side of the SDK's HttpFetch, and the CertNet path (ADR-0020) built on it. Shared by the web trial wallet
 // (demoWallet.ts) and the product page's verifier (productLoader.ts). Imports nothing from @identra/sdk-app, so the
 // product page's chunk does not carry the wallet.
-import { createCertNetDidResolver, createCertNetTrustRegistry, createMappedFetch, type HttpFetch } from '@identra/sdk-core';
+import { createCertNetDidResolver, createCertNetStatusLists, createCertNetTrustRegistry, createMappedFetch, type HttpFetch } from '@identra/sdk-core';
 import type { CertNetConfig } from './config';
 
 export interface BrowserFetchLimits {
@@ -102,9 +102,11 @@ export const createGatewayFetch = (certnet: CertNetConfig, browserFetch: HttpFet
 };
 
 /**
- * The SDK's CertNet resolver and trust registry (ADR-0020), over the same browser fetch: no redirect, the
- * SDK's 5 s timeout and size cap, the gateway origin only. `network` also lets the wallet refuse an offer
- * declaring an identifier of another network before the PIN is used.
+ * The SDK's CertNet resolver, trust registry and status lists (ADR-0020 and its addendum of 2026-12-12), over the same
+ * browser fetch: no redirect, the SDK's timeout and size cap, the gateway origin only. `network` also lets the wallet
+ * refuse an offer declaring an identifier of another network before the PIN is used. `statusLists` reads a DID issuer's
+ * revocation list on CertNet (`certnet_status_list`); it sends If-None-Match, so the gateway must allow that header in its
+ * CORS preflight and expose ETag (without ETag every check simply reads the whole list again).
  */
 export const createCertNetPath = (certnet: CertNetConfig, browserFetch: HttpFetch, clock: { now(): Date }) => {
   const fetch = createGatewayFetch(certnet, browserFetch);
@@ -112,6 +114,7 @@ export const createCertNetPath = (certnet: CertNetConfig, browserFetch: HttpFetc
   return {
     resolver: createCertNetDidResolver({ gatewayUrl, network, fetch, clock }),
     trustRegistry: createCertNetTrustRegistry({ gatewayUrl, network, fetch }),
+    statusLists: createCertNetStatusLists({ gatewayUrl, network, fetch }),
     network,
   };
 };

@@ -17,6 +17,7 @@ import { DID_PRESENTATION_CHECK_IDS, type SessionResult } from '@identra/sdk-cli
 import { ApplyJobVerifierResult, CheckList } from '../src/components/demo/ApplyJobVerifierDialog';
 import {
   certNetIssuerId,
+  createVerifierDidRecorder,
   firstFailure,
   isFinalFailure,
   toCheckRows,
@@ -26,6 +27,8 @@ import { DEMO_WALLET_PANEL_TRANSLATIONS as W } from '../src/translations/demo/De
 import IdentraIssuerId from '../src/components/IdentraIssuerId';
 import DemoWalletPanel, { IssuerLine, OfferSender } from '../src/components/demo/DemoWalletPanel';
 import { PRODUCT_PAGE_TRANSLATIONS } from '../src/translations/ProductPageTranslations';
+import { VERIFIER_ROLE_TYPE } from '../src/identra/config';
+import { VERIFIER_ROLE_TYPE as SDK_VERIFIER_ROLE_TYPE } from '@identra/sdk-core';
 import { X509_CASES, X509_OUTAGE_CASES } from './fixtures/verifier-results/x509-cases';
 
 const LOCALES = ['vi', 'en', 'es', 'ja', 'de'] as const;
@@ -365,6 +368,71 @@ test('"Check on CertNet": two links to the gateway\'s public records (new tab, n
     assert.ok(links[0].includes('href="https://api-certnet.awncorp.vn/v1/dids/did%3Acertnet%3Atestnet%3Af470765d4697dd02009ed23ed012d01f"'), links[0]);
     assert.ok(links[1].includes('href="https://api-certnet.awncorp.vn/v1/trust-registry/issuers/did%3Acertnet%3Atestnet%3Af470765d4697dd02009ed23ed012d01f?vcType=https%3A%2F%2Fidentra.awncorp.vn%2Fvct%2Fbang-tot-nghiep%2Fv1"'), links[1]);
     for (const a of links) assert.ok(a.includes('target="_blank"') && a.includes('rel="noopener noreferrer"'), a);
-    for (const text of Object.values(L[language])) assert.ok(html.replaceAll('&#x27;', "'").includes(text), `${language}: ${text}`);
+    const { verifier: verifierCopy, ...issuerCopy } = L[language];
+    for (const text of Object.values(issuerCopy)) assert.ok(html.replaceAll('&#x27;', "'").includes(text), `${language}: ${text}`);
+    // The same records of a verifier on CertNet: its own wording, the verifier role type in the registry link.
+    const asVerifier = renderToStaticMarkup(createElement(CertNetRecordLinks, { did, vcType: VERIFIER_ROLE_TYPE, language, gatewayUrl: 'https://api-certnet.awncorp.vn', role: 'verifier' })).replaceAll('&#x27;', "'");
+    assert.ok(asVerifier.includes(`?vcType=${encodeURIComponent(VERIFIER_ROLE_TYPE)}`), language);
+    for (const text of Object.values(verifierCopy)) assert.ok(asVerifier.includes(text), `${language}: ${text}`);
+    assert.ok(!asVerifier.includes(issuerCopy.accreditation), `${language}: no issuer wording for a verifier`);
   }
+});
+
+// ---- The employer identified by its DID on CertNet (ADR-0020 addendum 2026-12-12) ----------------------
+
+test('the verifier role type is the SDK\'s', () => {
+  assert.equal(VERIFIER_ROLE_TYPE, SDK_VERIFIER_ROLE_TYPE);
+});
+
+const VERIFIER_DID = 'did:certnet:testnet:9Qe4VerifierDid0000000000';
+const renderEmployer = (verifierName: string, verifierDid: string | null | undefined, locale: typeof LOCALES[number] = 'vi') =>
+  renderToStaticMarkup(createElement(ApplyJobVerifierResult, {
+    result: didSuccess, copy: T[locale], language: locale, verifierName, ...(verifierDid !== undefined && { verifierDid }),
+    certnetNetwork: 'testnet', certnetGatewayUrl: 'https://api-certnet.awncorp.vn',
+  }));
+
+test('a verifier on CertNet: its CertNet name with its complete DID, how it was recognised, and its own "Check on CertNet" records, in every locale', () => {
+  for (const locale of LOCALES) {
+    const html = renderEmployer('Nhà Tuyển Dụng Mẫu CertNet (DEMO)', VERIFIER_DID, locale);
+    const text = textOf(html);
+    assert.match(html, /data-testid="verifier-verifier-certnet"/);
+    assert.ok(text.includes('Nhà Tuyển Dụng Mẫu CertNet (DEMO)'), locale);
+    assert.ok(text.includes(VERIFIER_DID), `${locale}: the DID complete`);
+    assert.ok(text.includes(T[locale].verifierNamedNote), locale);
+    assert.ok(html.includes('data-role="verifier"') && html.includes(`?vcType=${encodeURIComponent(VERIFIER_ROLE_TYPE)}`), `${locale}: the verifier's recognition record`);
+    assert.ok(html.includes(`/v1/dids/${encodeURIComponent(VERIFIER_DID)}`), locale);
+  }
+  // No name on CertNet (the server then gives the DID as the name): the DID alone, said so.
+  const unnamed = textOf(renderEmployer(VERIFIER_DID, VERIFIER_DID));
+  assert.ok(unnamed.includes(T.vi.verifierIdNote));
+  assert.equal(unnamed.split(VERIFIER_DID).length - 1, 1, 'the DID once, not again as a name');
+  // A DID of another network than this build's: no record links into a register it was not looked up in.
+  assert.ok(!renderEmployer('X', 'did:certnet:local:9Qe4VerifierDid').includes('data-role="verifier"'));
+  // The DID did not arrive: the session's name alone, no DID, no CertNet claim about it.
+  const noDid = renderEmployer('Nhà Tuyển Dụng Mẫu CertNet (DEMO)', null);
+  assert.ok(textOf(noDid).includes('Nhà Tuyển Dụng Mẫu CertNet (DEMO)') && !noDid.includes('verifier-did') && !noDid.includes('data-role="verifier"'));
+});
+
+test('the X.509 sample employer is shown exactly as before (no DID, its trust-list name)', () => {
+  const html = renderEmployer('Nhà tuyển dụng mẫu (DEMO)', undefined);
+  assert.ok(!html.includes('verifier-verifier-certnet') && !html.includes('data-role="verifier"'));
+  assert.ok(textOf(html).includes('Nhà tuyển dụng mẫu (DEMO)'));
+});
+
+test('the verifier DID is read from the session answer on its way to the client, only in the CertNet form and only for a session', async () => {
+  const answers: Record<string, unknown> = {
+    '/v1/verification/sessions/sess-did-0000000001': { id: 'sess-did-0000000001', verifier: { name: 'N', did: VERIFIER_DID } },
+    '/v1/verification/sessions/sess-x509-000000001': { id: 'sess-x509-000000001', verifier: { name: 'N', did: null } },
+    '/v1/verification/sessions/sess-odd-0000000001': { id: 'sess-odd-0000000001', verifier: { name: 'N', did: 'did:web:evil.example' } },
+    '/v1/verification/sessions': { id: 'sess-created-00000001', verifier: { name: 'N', did: VERIFIER_DID } },
+  };
+  const recorder = createVerifierDidRecorder(async (input) => new Response(JSON.stringify(answers[new URL(String(input)).pathname] ?? {}), { status: 200 }));
+  for (const path of Object.keys(answers)) {
+    const response = await recorder.fetch(`https://api-identra.awncorp.vn${path}`);
+    assert.deepEqual(await response.json(), answers[path], 'the answer reaches the client unchanged');
+  }
+  assert.equal(recorder.didOf('sess-did-0000000001'), VERIFIER_DID);
+  assert.equal(recorder.didOf('sess-x509-000000001'), null);
+  assert.equal(recorder.didOf('sess-odd-0000000001'), null, 'only a did:certnet DID');
+  assert.equal(recorder.didOf('sess-created-00000001'), null, 'only the session answer names it');
 });

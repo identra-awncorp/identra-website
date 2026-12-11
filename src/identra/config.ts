@@ -122,6 +122,17 @@ export const SAMPLE_ISSUER = 'truong-mau';
 export const SAMPLE_CERTNET_ISSUER = 'truong-mau-certnet';
 export const CERTNET_ACCOUNT_PREFIX = 'cn-';
 export const SAMPLE_VERIFIER = 'nha-tuyen-dung-mau';
+/**
+ * The sample employer identified by its DID on CertNet (ADR-0020 addendum 2026-12-12): its requests are signed with its
+ * DID's key, and it is recognised as a verifier in the CertNet trust registry. Hosted only by a server with CertNet;
+ * used by the CertNet run of the guided diploma demo (the X.509 run keeps SAMPLE_VERIFIER).
+ */
+export const SAMPLE_CERTNET_VERIFIER = 'nha-tuyen-dung-certnet';
+/**
+ * The type a verifier's DID is recorded under in the CertNet trust registry (sdk-core VERIFIER_ROLE_TYPE, repeated here
+ * so the marketing bundle does not load sdk-core): the "Check on CertNet" record of a verifier looks it up.
+ */
+export const VERIFIER_ROLE_TYPE = 'https://identra.awncorp.vn/vai/ben-kiem/v1';
 /** The sample verifier's organisation identifier in the trust list (ADR-0015 section 9). */
 export const SAMPLE_VERIFIER_ORGANISATION = 'VATVN-0100000005';
 export const SAMPLE_VERIFIER_SCENARIO = 'ung-tuyen';

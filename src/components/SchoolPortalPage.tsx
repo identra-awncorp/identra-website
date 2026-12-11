@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type ReactNode,
 } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Clock, Eye, EyeOff, Info, Loader2, LogOut, RefreshCw, Wallet } from 'lucide-react';
@@ -21,6 +22,7 @@ import {
   focusById,
   isDialogOpen,
   portalClientFor,
+  useCertNetPendingReload,
   useSecondsUntilLocal,
   useStatusChange,
   useStudentOffer,
@@ -35,6 +37,7 @@ import {
 import {
   actionsFor,
   authReducer,
+  certNetRevocation,
   countByStatus,
   CREDENTIALS_LOADING,
   credentialsReducer,
@@ -87,12 +90,30 @@ const STATUS_PILL: Record<CredentialStatus, string> = {
 };
 
 
-function StatusPill({ status, copy }: { status: CredentialStatus; copy: SchoolPortalPageCopy }) {
+/** Amber while CertNet has not confirmed a revocation (or refused it): never the red "revoked" of a settled one. */
+const CERTNET_WAITING_PILL = 'bg-amber-50 text-amber-900 border-amber-200';
+
+/** A diploma's status; a revocation of a school on CertNet says where its write there stands (certNetRevocation). */
+export function StatusPill({ item, copy }: { item: Pick<IssuedCredential, 'status' | 'certnet'>; copy: SchoolPortalPageCopy }) {
+  const certnet = certNetRevocation(item);
+  const tone = certnet === null || certnet === 'confirmed' ? STATUS_PILL[item.status] : CERTNET_WAITING_PILL;
   return (
-    <span className={`type-body-sm inline-flex flex-none items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 font-semibold ${STATUS_PILL[status]}`}>
-      {copy.statusLabels[status]}
+    <span
+      className={`type-body-sm inline-flex items-center rounded-full border px-2.5 py-0.5 font-semibold ${certnet ? 'text-balance' : 'flex-none whitespace-nowrap'} ${tone}`}
+      data-certnet={certnet ?? undefined}
+    >
+      {certnet ? copy.certnetRevocation[certnet] : copy.statusLabels[item.status]}
     </span>
   );
+}
+
+/** Under a revoked row: what the next check will see. Until CertNet confirmed, it says verifiers may still see it active. */
+export function RevokedHint({ item, copy, children }: { item: Pick<IssuedCredential, 'status' | 'certnet'>; copy: SchoolPortalPageCopy; children?: ReactNode }) {
+  const certnet = certNetRevocation(item);
+  if (certnet === 'pending' || certnet === 'failed') {
+    return <p className="type-body-sm text-amber-900" data-testid="portal-certnet-hint" data-certnet={certnet}>{copy.certnetRevocationHints[certnet]}</p>;
+  }
+  return <p className="type-body-sm text-slate-600" data-testid="portal-revoked-hint">{copy.revokedHint}{children}</p>;
 }
 
 const useDateFormat = (locale: 'en' | 'vi') => {
@@ -351,7 +372,11 @@ const useCredentialList = ({ token, issuer }: Pick<PortalSession, 'token' | 'iss
   // have changed a diploma). Not while a confirmation dialog is open, and not after "show more": a reload starts again
   // from the first page and would take the extra rows away from the person reading them.
   const pausedRef = useRef(false);
-  useEffect(() => startAutoReload(() => void load(), () => pausedRef.current || extraPagesRef.current), [load]);
+  const paused = useCallback(() => pausedRef.current || extraPagesRef.current, []);
+  useEffect(() => startAutoReload(() => void load(), paused), [load, paused]);
+  // A revocation waiting for CertNet: reread every few seconds until CertNet confirms or refuses it (same pauses).
+  const reload = useCallback(() => void load(), [load]);
+  useCertNetPendingReload(state.items, reload, paused);
 
   return { state, dispatch, load, loadPage, autoReloadPausedRef: pausedRef };
 };
@@ -432,8 +457,8 @@ function StudentView({
   const revoke = useStatusChange<IssuedCredential>({
     idOf: (item) => item.id,
     perform: (item, signal) => portalClientFor(session.issuer).revokeCredential(session.token, item.id, signal),
-    onApplied: (id, status) => {
-      dispatchCredentials({ type: 'statusChanged', id, status });
+    onApplied: (id, status, certnet) => {
+      dispatchCredentials({ type: 'statusChanged', id, status, certnet });
       if (status === 'revoked') dispatchOffer({ type: 'dismissIssued' });
     },
     onSessionExpired,
@@ -441,6 +466,10 @@ function StudentView({
   });
 
   credentials.autoReloadPausedRef.current = isDialogOpen(revoke.state);
+  // The revoked row as the list now has it (it follows CertNet's confirmation as the list rereads itself).
+  const revokedId = revoke.state.phase === 'done' ? revoke.state.target.id : null;
+  const revokedRow = revokedId ? credentials.state.items?.find((item) => item.id === revokedId) ?? null : null;
+  const revokedCertNet = revokedRow ? certNetRevocation(revokedRow) : null;
 
   useEffect(() => {
     focusById('school-portal-title');
@@ -648,9 +677,14 @@ function StudentView({
               role="status"
               aria-live="polite"
               tabIndex={-1}
-              className={revoke.state.phase === 'done' ? 'type-body mt-3 rounded-2xl bg-slate-100 px-4 py-3 text-slate-800 focus:outline-none' : 'sr-only'}
+              className={revoke.state.phase === 'done' ? `type-body mt-3 rounded-2xl px-4 py-3 focus:outline-none ${revokedCertNet === 'pending' || revokedCertNet === 'failed' ? 'bg-amber-50 text-amber-950' : 'bg-slate-100 text-slate-800'}` : 'sr-only'}
+              data-certnet={revoke.state.phase === 'done' ? revokedCertNet ?? undefined : undefined}
             >
-              {revoke.state.phase === 'done' ? fill(copy.revokedAnnouncement, { time: format.time(revoke.state.target.issuedAt) }) : ''}
+              {revoke.state.phase === 'done'
+                ? revokedCertNet
+                  ? fill(copy.revokedAnnouncementCertNet, { time: format.time(revoke.state.target.issuedAt), status: copy.certnetRevocation[revokedCertNet] })
+                  : fill(copy.revokedAnnouncement, { time: format.time(revoke.state.target.issuedAt) })
+                : ''}
             </p>
             <div className="mt-3 space-y-3">
               {credentials.state.phase === 'error' && (
@@ -669,7 +703,7 @@ function StudentView({
                     <li key={item.id} className="space-y-1 py-3" data-testid="portal-diploma-row" data-credential-id={item.id} data-status={item.status}>
                       <div className="flex items-center justify-between gap-3">
                         <span className="type-body tabular-nums text-slate-800">{issuedAt(item.issuedAt)}</span>
-                        <span data-testid="portal-diploma-status"><StatusPill status={item.status} copy={copy} /></span>
+                        <span data-testid="portal-diploma-status"><StatusPill item={item} copy={copy} /></span>
                       </div>
                       {item.canRevoke && (
                         <button
@@ -682,8 +716,8 @@ function StudentView({
                         </button>
                       )}
                       {item.status === 'revoked' && (
-                        <p className="type-body-sm text-slate-600" data-testid="portal-revoked-hint">
-                          {copy.revokedHint}{' '}
+                        <RevokedHint item={item} copy={copy}>
+                          {' '}
                           <Link
                             to={employerDemoPath}
                             data-testid="portal-revoked-try"
@@ -691,7 +725,7 @@ function StudentView({
                           >
                             {copy.revokedTry}
                           </Link>
-                        </p>
+                        </RevokedHint>
                       )}
                     </li>
                   ))}
@@ -748,7 +782,7 @@ function RegistrarView({
   const change = useStatusChange<PendingChange>({
     idOf: ({ item }) => item.id,
     perform: ({ item, action }, signal) => portalClientFor(session.issuer).changeCredentialStatus(session.token, item.id, STATUS_FOR_ACTION[action], signal),
-    onApplied: (id, status) => dispatch({ type: 'statusChanged', id, status }),
+    onApplied: (id, status, certnet) => dispatch({ type: 'statusChanged', id, status, certnet }),
     onSessionExpired,
     doneFocusId: 'school-portal-announcement',
   });
@@ -761,6 +795,9 @@ function RegistrarView({
   const items = state.items;
   const counts = items ? countByStatus(items) : null;
   const done = change.state.phase === 'done' ? change.state : null;
+  // A revocation that goes to CertNet: what the changed row now says (it follows the list as it rereads itself).
+  const doneRow = done ? items?.find((item) => item.id === done.target.item.id) ?? null : null;
+  const doneCertNet = doneRow && done?.status === 'revoked' ? certNetRevocation(doneRow) : null;
 
   const rowActions = (item: IssuedCredential) => {
     const actions = actionsFor(item.status, item.canRevoke);
@@ -805,10 +842,13 @@ function RegistrarView({
         role="status"
         aria-live="polite"
         tabIndex={-1}
-        className={done ? `type-body rounded-2xl bg-emerald-50 px-4 py-3 text-emerald-900 focus:outline-none ${apiText}` : 'sr-only'}
+        className={done ? `type-body rounded-2xl px-4 py-3 focus:outline-none ${doneCertNet === 'pending' || doneCertNet === 'failed' ? 'bg-amber-50 text-amber-950' : 'bg-emerald-50 text-emerald-900'} ${apiText}` : 'sr-only'}
+        data-certnet={doneCertNet ?? undefined}
       >
         {done
-          ? fillNodes(copy.statusChanged, { name: <bdi>{done.target.item.studentName}</bdi>, status: copy.statusLabels[done.status] })
+          ? doneCertNet
+            ? fillNodes(copy.statusChangedCertNet, { name: <bdi>{done.target.item.studentName}</bdi>, status: copy.certnetRevocation[doneCertNet] })
+            : fillNodes(copy.statusChanged, { name: <bdi>{done.target.item.studentName}</bdi>, status: copy.statusLabels[done.status] })
           : ''}
       </p>
 
@@ -857,7 +897,7 @@ function RegistrarView({
                     </td>
                     <td className="px-4 py-3.5 font-mono text-xs text-slate-600" data-testid="portal-registrar-code">{shortCredentialId(item.id)}</td>
                     <td className="whitespace-nowrap px-4 py-3.5 text-right tabular-nums text-slate-700">{format.time(item.issuedAt)} {format.date(item.issuedAt)}</td>
-                    <td className="px-4 py-3.5"><StatusPill status={item.status} copy={copy} /></td>
+                    <td className="px-4 py-3.5"><StatusPill item={item} copy={copy} /></td>
                     <td className="w-px whitespace-nowrap py-3.5 pl-4">{rowActions(item)}</td>
                   </tr>
                 ))}
@@ -878,7 +918,7 @@ function RegistrarView({
                         {copy.columnCode} <span className="font-mono">{shortCredentialId(item.id)}</span>
                       </p>
                     </div>
-                    <StatusPill status={item.status} copy={copy} />
+                    <StatusPill item={item} copy={copy} />
                   </div>
                   {rowActions(item)}
                 </li>

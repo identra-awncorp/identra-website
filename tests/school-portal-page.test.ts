@@ -98,3 +98,32 @@ test('the revoked notice does not call the issue time the revoke time; the regis
   const subtitle = source.slice(source.indexOf('subtitle={('), source.indexOf('body={(', source.indexOf('subtitle={(')));
   assert.ok(subtitle.includes('studentCode') && subtitle.includes('copy.issuedAtTime') && subtitle.includes('shortCredentialId'));
 });
+
+test('a revoked diploma of a school on CertNet says where CertNet stands, in both languages: pending and failed in amber and never "revoked"', async () => {
+  const { StatusPill, RevokedHint } = await import('../src/components/SchoolPortalPage');
+  const { SCHOOL_PORTAL_PAGE_TRANSLATIONS: P } = await import('../src/translations/SchoolPortalPageTranslations');
+  const html = (element: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(element).replaceAll('&#x27;', "'");
+  for (const locale of ['vi', 'en'] as const) {
+    const copy = P[locale];
+    const pill = (certnet?: 'pending' | 'confirmed' | 'failed' | null) => html(createElement(StatusPill, { item: { status: 'revoked', ...(certnet !== undefined && { certnet }) }, copy }));
+    const hint = (certnet?: 'pending' | 'confirmed' | 'failed' | null) => html(createElement(RevokedHint, { item: { status: 'revoked', ...(certnet !== undefined && { certnet }) }, copy }));
+    assert.ok(pill().includes(copy.statusLabels.revoked) && pill().includes('rose'), `${locale}: X.509 unchanged`);
+    assert.ok(hint().includes(copy.revokedHint));
+    for (const waiting of ['pending', 'failed', null] as const) {
+      const state = waiting ?? 'pending';
+      assert.ok(pill(waiting).includes(copy.certnetRevocation[state]) && pill(waiting).includes('amber') && !pill(waiting).includes('rose'), `${locale}/${waiting}`);
+      assert.ok(!pill(waiting).includes(`>${copy.statusLabels.revoked}<`) && !pill(waiting).includes(copy.certnetRevocation.confirmed), `${locale}/${waiting}: never the revoked state`);
+      assert.ok(hint(waiting).includes(copy.certnetRevocationHints[state]) && !hint(waiting).includes(copy.revokedHint), `${locale}/${waiting}: not "the next check will refuse it"`);
+    }
+    assert.ok(pill('confirmed').includes(copy.certnetRevocation.confirmed) && pill('confirmed').includes('rose'));
+    assert.ok(hint('confirmed').includes(copy.revokedHint));
+  }
+  assert.equal(P.vi.certnetRevocation.pending, 'Đã ghi thu hồi, đang chờ CertNet xác nhận');
+  assert.equal(P.vi.certnetRevocation.confirmed, 'Đã thu hồi (CertNet đã xác nhận)');
+  assert.equal(P.vi.certnetRevocation.failed, 'Chưa ghi được lên CertNet');
+  for (const locale of ['vi', 'en'] as const) {
+    for (const text of [P[locale].certnetRevocation.pending, P[locale].certnetRevocation.failed, ...Object.values(P[locale].certnetRevocationHints)]) {
+      assert.ok(!/^(Đã thu hồi|Revoked)\b/.test(text), `${locale}: ${text}`);
+    }
+  }
+});

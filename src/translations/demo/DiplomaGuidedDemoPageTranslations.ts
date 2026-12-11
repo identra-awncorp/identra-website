@@ -125,7 +125,7 @@ export interface DiplomaGuidedDemoPageCopy {
    * The CertNet run (the default in a build with CertNet; ?truong=certnet): what replaces the sentences about Identra's list and the certificate.
    * That school is recognised through CertNet and shown by its identifier, with the name the recognising body wrote on CertNet when there is one.
    */
-  certnetRun: Pick<DiplomaGuidedDemoPageCopy, 'happenedReceive' | 'happenedReceiveUnchecked' | 'contactChecks' | 'endRootTitle' | 'endRootBody'> & {
+  certnetRun: Pick<DiplomaGuidedDemoPageCopy, 'happenedReceive' | 'happenedReceiveUnchecked' | 'qrBeats' | 'happenedRevoke' | 'contactChecks' | 'endRootTitle' | 'endRootBody'> & {
     receiveInstructions: readonly string[];
     /** The caption under the "30 seconds" diagram. */
     registry: string;
@@ -327,9 +327,20 @@ const vi: DiplomaGuidedDemoPageCopy = {
       'Trước khi lưu, ví đã tìm thấy trường qua CertNet và thấy chữ ký khớp với khóa của trường ở đó. Nhưng lúc nhận, ví chưa có câu trả lời về việc CertNet có công nhận trường cho loại bằng này và bằng có còn hiệu lực hay không. Bằng được lưu với ghi chú chưa kiểm xong: mở bằng trong ví và bấm “Kiểm tra lại” sau.',
       'CertNet có thể có tên trường do bên công nhận ghi. Nếu có, ví hiện tên đó cùng mã định danh; nếu chưa có, ví hiện trường bằng mã định danh, không có tên.',
     ],
-    contactChecks: 'Để kiểm, nhà tuyển dụng tìm và nhận ra trường qua CertNet, rồi đọc danh sách thu hồi có chữ ký của trường; không hỏi ai về bạn.',
-    endRootTitle: 'Chứng thư gốc mà ví dùng để nhận ra nhà tuyển dụng',
-    endRootBody: 'Ở lượt này, trường được tìm thấy và công nhận qua CertNet, không qua chứng thư gốc. Chữ ký trên yêu cầu của nhà tuyển dụng thì vẫn truy về chứng thư gốc DEMO này. Dấu vân tay SHA-256:',
+    qrBeats: [
+      'Mã là một phiếu yêu cầu có chữ ký của nhà tuyển dụng: ai hỏi, để làm gì, cần thông tin nào, hết hạn sau 5 phút. Trong mã không có thông tin của ai.',
+      'Ví tìm nhà tuyển dụng qua CertNet theo mã định danh (DID) ghi trên phiếu, kiểm chữ ký bằng khóa của mã đó và xem CertNet có công nhận họ là bên kiểm tra không, trước khi bạn đưa bất cứ thứ gì.',
+      'Cái đi ra: những thông tin bạn chọn, chữ ký của trường trên chúng, và chữ ký của ví chỉ dùng được cho đúng phiếu này. Tất cả được mã hóa, gửi tới máy chủ xác minh của nhà tuyển dụng.',
+      'Cái không đi: các thông tin khác trên bằng. Không có gì gửi tới trường.',
+    ],
+    happenedRevoke: [
+      'Trường ghi thu hồi bản này rồi gửi lên CertNet. Không ai phải báo riêng cho nhà tuyển dụng.',
+      'Ghi lên CertNet mất một lúc: cho tới khi CertNet xác nhận, bên kiểm tra đọc CertNet có thể vẫn thấy bằng còn hiệu lực. Trang của trường cho biết khi nào CertNet đã xác nhận.',
+      'Không ai xóa hay sửa được ví của bạn từ xa: bằng vẫn nằm trong ví, chỉ là không còn qua kiểm tra.',
+    ],
+    contactChecks: 'Để kiểm, nhà tuyển dụng tìm và nhận ra trường qua CertNet, rồi xem bằng có bị trường thu hồi không; không hỏi ai về bạn.',
+    endRootTitle: 'Chứng thư gốc DEMO của Identra',
+    endRootBody: 'Ở lượt này, cả trường lẫn nhà tuyển dụng đều được nhận ra qua CertNet, không qua chứng thư gốc. Chứng thư gốc DEMO này dùng ở lượt với danh sách được Identra công nhận. Dấu vân tay SHA-256:',
   },
 };
 
@@ -528,9 +539,20 @@ const en: DiplomaGuidedDemoPageCopy = {
       'Before saving, the wallet found the university through CertNet and saw that the signature matches the university\'s key there. But at receipt it got no answer on whether CertNet recognises the university for this kind of diploma and whether the diploma is still valid. The diploma is saved as not fully checked: open it in the wallet and press “Check again” later.',
       'CertNet may hold a name for the university, written by the body that recognises it. If it does, the wallet shows that name together with the identifier; if not, it shows the university by its identifier, without a name.',
     ],
-    contactChecks: 'To check, the employer found and recognised the university through CertNet, then read the university\'s signed revocation list; it asked nobody about you.',
-    endRootTitle: 'The root certificate the wallet uses to recognise the employer',
-    endRootBody: 'In this run the university was found and recognised through CertNet, not through a root certificate. The signature on the employer\'s request still traces back to this DEMO root certificate. SHA-256 fingerprint:',
+    qrBeats: [
+      'The code is a request slip signed by the employer: who asks, why, which details, expiring in 5 minutes. It contains nobody\'s data.',
+      'The wallet finds the employer on CertNet by the decentralized ID (DID) on the slip, checks the signature with that ID\'s key and whether CertNet recognises the employer as a verifier, before you give anything.',
+      'What leaves: the details you choose, the university\'s signature on them, and a wallet signature that only works for this very slip. All encrypted, sent to the employer\'s verification server.',
+      'What does not: the other details on the diploma. Nothing goes to the university.',
+    ],
+    happenedRevoke: [
+      'The university recorded the revocation of this copy and sent it to CertNet. Nobody had to tell the employer.',
+      'Writing to CertNet takes a little while: until CertNet confirms it, a verifier reading CertNet may still see the diploma as active. The university\'s page shows when CertNet has confirmed it.',
+      'Nobody can delete or change your wallet remotely: the copy is still in the wallet, it simply no longer passes the checks.',
+    ],
+    contactChecks: 'To check, the employer found and recognised the university through CertNet, then looked whether the university had revoked the diploma; it asked nobody about you.',
+    endRootTitle: 'Identra\'s DEMO root certificate',
+    endRootBody: 'In this run both the university and the employer were recognised through CertNet, not through a root certificate. This DEMO root certificate is used in the run with the list Identra recognises. SHA-256 fingerprint:',
   },
 };
 

@@ -9,12 +9,16 @@ import { IDENTRA_API_ORIGIN, IDENTRA_API_URL, SAMPLE_ISSUER } from '../identra/c
 import {
   createSchoolPortalClient,
   PortalApiError,
+  type CertNetWrite,
   type CredentialStatus,
   type CredentialStatusChange,
+  type IssuedCredential,
   type PortalSession,
   type SchoolPortalClient,
 } from '../identra/schoolPortalClient';
 import {
+  awaitsCertNet,
+  CERTNET_PENDING_RELOAD_MS,
   CONFIRM_IDLE,
   confirmReducer,
   OFFER_IDLE,
@@ -22,6 +26,7 @@ import {
   offerReducer,
   pendingOfferId,
   replaceOffer,
+  startAutoReload,
   statusChangeProblemFor,
   type ConfirmState,
 } from '../identra/schoolPortalState';
@@ -191,7 +196,8 @@ export function useStatusChange<T>({
 }: {
   idOf: (target: T) => string;
   perform: (target: T, signal: AbortSignal) => Promise<CredentialStatusChange>;
-  onApplied: (id: string, status: CredentialStatus) => void;
+  /** `certnet`: where the change's write on CertNet stands, when the credential's status lives there. */
+  onApplied: (id: string, status: CredentialStatus, certnet?: CertNetWrite) => void;
   onSessionExpired: () => void;
   /** Where focus goes when the dialog closes and its trigger is gone (the row changed). */
   doneFocusId: string;
@@ -225,7 +231,7 @@ export function useStatusChange<T>({
     try {
       const result = await perform(target, controller.signal);
       if (controller.signal.aborted) return;
-      onApplied(result.id, result.status);
+      onApplied(result.id, result.status, result.certnet);
       dispatch({ type: 'saved', status: result.status });
       focusById(doneFocusId);
     } catch (error) {
@@ -246,3 +252,13 @@ export function useStatusChange<T>({
 
 export const isDialogOpen = <T,>(state: ConfirmState<T>): state is Extract<ConfirmState<T>, { phase: 'confirm' | 'saving' | 'failed' }> =>
   state.phase === 'confirm' || state.phase === 'saving' || state.phase === 'failed';
+
+/**
+ * While a revocation in `items` waits for CertNet (certNetRevocation `pending`), `reload` runs every few seconds so the
+ * confirmation shows up by itself; it stops once none waits (confirmed or failed), while the tab is hidden, and while
+ * `paused()`. `reload` and `paused` must be stable.
+ */
+export function useCertNetPendingReload(items: readonly IssuedCredential[] | null, reload: () => void, paused: () => boolean) {
+  const waiting = awaitsCertNet(items);
+  useEffect(() => (waiting ? startAutoReload(reload, paused, document, CERTNET_PENDING_RELOAD_MS) : undefined), [waiting, reload, paused]);
+}

@@ -11,7 +11,7 @@ import { createVerifierClient, type SessionResult } from '@identra/sdk-client';
 import { useLanguage } from '../../context/LanguageContext';
 import { useInertAppRoot, useIsTouchDevice } from '../../hooks/useModalLayer';
 import { useNow } from '../../hooks/useNow';
-import { CERTNET_CONFIG, IDENTRA_API_ORIGIN, IDENTRA_API_URL, SAMPLE_VERIFIER, SAMPLE_VERIFIER_ORGANISATION, SAMPLE_VERIFIER_SCENARIO } from '../../identra/config';
+import { CERTNET_CONFIG, IDENTRA_API_ORIGIN, IDENTRA_API_URL, SAMPLE_VERIFIER, SAMPLE_VERIFIER_ORGANISATION, SAMPLE_VERIFIER_SCENARIO, VERIFIER_ROLE_TYPE } from '../../identra/config';
 import { DIPLOMA_VCT } from '../../identra/demoWalletModel';
 import {
   certNetIssuerId,
@@ -124,6 +124,7 @@ export function ApplyJobVerifierResult({
   copy,
   language,
   verifierName,
+  verifierDid,
   showFailureHint = true,
   testBuild = CERTNET_TEST_BUILD,
   vcType = DIPLOMA_VCT,
@@ -133,8 +134,13 @@ export function ApplyJobVerifierResult({
   result: SessionResult;
   copy: ApplyJobVerifierDialogCopy;
   language: string;
-  /** The verifier's trust-list name from the session (`verifier.name`). */
+  /** The verifier's trust-list name from the session (`verifier.name`); on CertNet the registry's name, or its DID. */
   verifierName: string;
+  /**
+   * Absent: the X.509 sample verifier, as before. A verifier identified on CertNet: its DID (shown complete with its
+   * CertNet name and records), or null when the session did not give it (then its name alone).
+   */
+  verifierDid?: string | null;
   /** The "fill in the form yourself / try later" line under a failure; a page with its own next step hides it. */
   showFailureHint?: boolean;
   /** A build made with the test-only CertNet switch: every CertNet result carries the test-build marker. */
@@ -176,6 +182,11 @@ export function ApplyJobVerifierResult({
     : issuerDid
       ? fillNodes(copy.groups.signerCertNetNamed, { issuer: <IssuerIdText value={issuerDid} /> })
       : certnet ? copy.groups.signerCertNet : copy.groups.signer;
+  // A verifier on CertNet: the registry's name when it has one (the server sends the DID itself when it has none), with
+  // the complete DID; without the DID, the session's name alone.
+  const verifierLabel = verifierDid === undefined ? null
+    : verifierDid === null ? truncateText(verifierName)
+      : verifierName === verifierDid ? null : certNetIssuerName(verifierName);
   const checkedAt = Number.isNaN(Date.parse(result.verifiedAt))
     ? null
     : new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date(result.verifiedAt));
@@ -235,15 +246,27 @@ export function ApplyJobVerifierResult({
             </dd>
           </div>
         )}
-        <div className="min-w-0">
-          <dt className="type-body-sm text-slate-600">{copy.verifiedBy}</dt>
-          <dd className="type-body font-medium text-slate-900">
-            <IdentraOrganisationName maToChuc={SAMPLE_VERIFIER_ORGANISATION} serverName={verifierName} language={language} />
-          </dd>
-        </div>
+        {verifierDid === undefined ? (
+          <div className="min-w-0">
+            <dt className="type-body-sm text-slate-600">{copy.verifiedBy}</dt>
+            <dd className="type-body font-medium text-slate-900">
+              <IdentraOrganisationName maToChuc={SAMPLE_VERIFIER_ORGANISATION} serverName={verifierName} language={language} />
+            </dd>
+          </div>
+        ) : (
+          <div className="min-w-0" data-testid="verifier-verifier-certnet">
+            <dt className="type-body-sm text-slate-600">{copy.verifiedBy}</dt>
+            <dd className="type-body font-medium text-slate-900">
+              {verifierLabel && <span className="block font-semibold"><IssuerNameText name={verifierLabel} testId="verifier-display-name" /></span>}
+              {verifierDid && <span className={verifierLabel ? 'type-body-sm mt-0.5 block font-normal text-slate-700' : 'block'}><IssuerIdText value={verifierDid} testId="verifier-did" /></span>}
+              {verifierDid && <p className="type-body-sm mt-1 font-normal text-slate-600" data-testid="verifier-verifier-note">{verifierLabel ? copy.verifierNamedNote : copy.verifierIdNote}</p>}
+            </dd>
+          </div>
+        )}
       </dl>
       {/* A DID of another network than this build's would link to records of a register it was not looked up in. */}
       {issuerDid && issuerDid.split(':')[2] === certnetNetwork && <CertNetRecordLinks did={issuerDid} vcType={vcType} language={language} gatewayUrl={certnetGatewayUrl} />}
+      {verifierDid && verifierDid.split(':')[2] === certnetNetwork && <CertNetRecordLinks did={verifierDid} vcType={VERIFIER_ROLE_TYPE} language={language} gatewayUrl={certnetGatewayUrl} role="verifier" />}
       {certnet && !issuerDid && <p className="type-body-sm text-slate-600" data-testid="verifier-certnet-note">{copy.certnetNote}</p>}
       {checkedAt && <p className="type-body-sm text-slate-600">{fill(copy.checkedAt, { time: checkedAt })}</p>}
 

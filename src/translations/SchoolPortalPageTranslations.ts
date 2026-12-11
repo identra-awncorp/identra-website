@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { CredentialStatus } from '../identra/schoolPortalClient';
+import type { CertNetWrite, CredentialStatus } from '../identra/schoolPortalClient';
 import type { LoadProblem, OfferProblem, SignInProblem, StatusAction, StatusChangeProblem } from '../identra/schoolPortalState';
 
 // The portal is offered in Vietnamese and English (src/types/routes.ts, VIEW_LOCALE_OVERRIDES).
@@ -134,6 +134,17 @@ export interface SchoolPortalPageCopy {
   statusChangeProblems: Record<StatusChangeProblem, string>;
   statusChanged: string;
   timingNote: string;
+  /**
+   * A revoked diploma of a school whose revocations go to CertNet: what the row may say, by where the write stands
+   * (schoolPortalState certNetRevocation). Only `confirmed` says it is revoked; the other two never do.
+   */
+  certnetRevocation: Record<CertNetWrite, string>;
+  /** Under such a row, in place of `revokedHint` until CertNet confirmed it. */
+  certnetRevocationHints: Record<'pending' | 'failed', string>;
+  /** The student's announcement after revoking such a diploma: {time} of issue, {status} a certnetRevocation line. */
+  revokedAnnouncementCertNet: string;
+  /** The registrar's announcement after revoking such a diploma: {name}, {status} a certnetRevocation line. */
+  statusChangedCertNet: string;
 }
 
 const vi: SchoolPortalPageCopy = {
@@ -320,6 +331,17 @@ const vi: SchoolPortalPageCopy = {
   },
   statusChanged: 'Đã lưu: bằng của {name} chuyển sang “{status}”.',
   timingNote: 'Trang kiểm tra của Identra thấy ngay; bên kiểm tra khác có thể chậm tới 15 phút.',
+  certnetRevocation: {
+    pending: 'Đã ghi thu hồi, đang chờ CertNet xác nhận',
+    confirmed: 'Đã thu hồi (CertNet đã xác nhận)',
+    failed: 'Chưa ghi được lên CertNet',
+  },
+  certnetRevocationHints: {
+    pending: 'Trong lúc chờ, bên kiểm tra đọc CertNet có thể vẫn thấy bằng còn hiệu lực. Trang tự cập nhật khi CertNet xác nhận.',
+    failed: 'Trường đã ghi thu hồi nhưng CertNet chưa nhận, nên bên kiểm tra đọc CertNet vẫn thấy bằng còn hiệu lực.',
+  },
+  revokedAnnouncementCertNet: 'Bằng cấp lúc {time}: {status}.',
+  statusChangedCertNet: 'Bằng của {name}: {status}.',
 };
 
 const en: SchoolPortalPageCopy = {
@@ -506,6 +528,17 @@ const en: SchoolPortalPageCopy = {
   },
   statusChanged: 'Saved: {name}\'s diploma is now “{status}”.',
   timingNote: 'Identra\'s own checks see it at once; other verifiers may take up to 15 minutes.',
+  certnetRevocation: {
+    pending: 'Revocation recorded, waiting for CertNet to confirm',
+    confirmed: 'Revoked (confirmed by CertNet)',
+    failed: 'Could not be written to CertNet',
+  },
+  certnetRevocationHints: {
+    pending: 'Until then, a verifier reading CertNet may still see the diploma as active. This page updates by itself when CertNet confirms.',
+    failed: 'The university recorded the revocation but CertNet did not take it, so a verifier reading CertNet still sees the diploma as active.',
+  },
+  revokedAnnouncementCertNet: 'Diploma issued at {time}: {status}.',
+  statusChangedCertNet: '{name}\'s diploma: {status}.',
 };
 
 export const SCHOOL_PORTAL_PAGE_TRANSLATIONS = {

@@ -88,6 +88,11 @@ export interface DemoWalletPanelCopy {
   presentTitle: string;
   checkingRequest: string;
   verifiedMark: string;
+  /** A verifier identified by its DID and recognised in the CertNet trust registry. */
+  verifiedMarkCertNet: string;
+  /** Under such a verifier's DID: how the wallet recognised it, and who wrote its name (or that there is none). */
+  verifierCertNetNamed: string;
+  verifierCertNetUnnamed: string;
   wantsToSee: string;
   wantsToSeeUnnamed: string;
   untrustedTitle: string;
@@ -217,6 +222,9 @@ const vi: DemoWalletPanelCopy = {
   presentTitle: 'Chia sẻ giấy tờ',
   checkingRequest: 'Đang xem bên kiểm tra có được công nhận không…',
   verifiedMark: 'Bên kiểm tra được Identra công nhận',
+  verifiedMarkCertNet: 'Bên kiểm tra được công nhận trên CertNet',
+  verifierCertNetNamed: 'Ví nhận ra bên kiểm tra qua CertNet: yêu cầu được ký bằng khóa của mã định danh (DID) này. Tên do bên công nhận ghi trên CertNet; mã định danh luôn hiện kèm vì nhiều bên có thể trùng tên.',
+  verifierCertNetUnnamed: 'Ví nhận ra bên kiểm tra qua CertNet: yêu cầu được ký bằng khóa của mã định danh (DID) này. CertNet chưa ghi tên bên kiểm tra nên chỉ hiện được mã định danh.',
   wantsToSee: '{name} muốn xem giấy tờ của bạn',
   wantsToSeeUnnamed: 'Có một bên kiểm tra muốn xem giấy tờ của bạn',
   untrustedTitle: 'Bên kiểm tra này chưa được Identra công nhận',
@@ -282,6 +290,7 @@ const vi: DemoWalletPanelCopy = {
     requestExpired: 'Yêu cầu này đã được trả lời hoặc đã hết hạn. Chưa có gì mới được gửi.',
     verifierUntrusted: 'Bên kiểm tra chưa được Identra công nhận nên ví không gửi gì.',
     trustListUnavailable: 'Ví chưa tải được danh sách bên kiểm tra được Identra công nhận nên chưa biết ai đang hỏi. Chưa có gì được gửi; hãy thử lại.',
+    requestCertnetUnavailable: 'CertNet chưa trả lời nên ví chưa kiểm được ai đang hỏi. Chưa có gì được gửi; hãy thử lại sau ít phút.',
     certificateInvalid: 'Không xác nhận được danh tính của bên kiểm tra. Chưa có gì được gửi.',
     submitNetwork: 'Mất kết nối khi đang gửi, nên chưa rõ bên kiểm tra đã nhận chưa. Bấm Chia sẻ lại: ví chia sẻ lại đúng câu trả lời đó, và nếu họ đã nhận thì ví sẽ báo đã gửi.',
     submitVerifierError: 'Bên kiểm tra không xác nhận đã nhận. Bấm Chia sẻ lại: ví chia sẻ lại đúng câu trả lời đó, và nếu họ đã nhận thì ví sẽ báo đã gửi. Bạn cũng có thể xem kết quả ở phía họ.',
@@ -383,6 +392,9 @@ const en: DemoWalletPanelCopy = {
   presentTitle: 'Share a document',
   checkingRequest: 'Checking whether the verifier is recognised…',
   verifiedMark: 'Verifier recognised by Identra',
+  verifiedMarkCertNet: 'Verifier recognised on CertNet',
+  verifierCertNetNamed: 'The wallet recognised the verifier through CertNet: the request was signed with the key of this decentralized ID (DID). The name was recorded on CertNet by the body that recognises the verifier; the ID is always shown with it because several parties can share a name.',
+  verifierCertNetUnnamed: 'The wallet recognised the verifier through CertNet: the request was signed with the key of this decentralized ID (DID). CertNet records no name for the verifier yet, so only its ID is shown.',
   wantsToSee: '{name} wants to see your document',
   wantsToSeeUnnamed: 'A verifier wants to see your document',
   untrustedTitle: 'Identra does not recognise this verifier',
@@ -448,6 +460,7 @@ const en: DemoWalletPanelCopy = {
     requestExpired: 'This request was already answered or has expired. Nothing new was sent.',
     verifierUntrusted: 'Identra does not recognise the verifier, so the wallet sends nothing.',
     trustListUnavailable: 'The wallet could not load the list of verifiers Identra recognises, so it cannot tell who is asking. Nothing was sent; try again.',
+    requestCertnetUnavailable: 'CertNet is not answering, so the wallet could not check who is asking. Nothing was sent; try again in a few minutes.',
     certificateInvalid: 'The verifier\'s identity could not be confirmed. Nothing was sent.',
     submitNetwork: 'The connection dropped while sending, so it is not clear whether they received it. Press Share again: the wallet shares the very same answer again, and if they already had it the wallet will say it was sent.',
     submitVerifierError: 'They did not confirm receipt. Press Share again: the wallet shares the very same answer again, and if they already had it the wallet will say it was sent. You can also look at their side for a result.',

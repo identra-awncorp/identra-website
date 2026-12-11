@@ -436,3 +436,36 @@ test('lists reread themselves when the tab is visible again and every 30 s while
     mock.timers.reset();
   }
 });
+
+test('a revocation on CertNet: "revoked" only once CertNet confirmed it; pending (also before any write is reported) and failed never claim it', async () => {
+  const { awaitsCertNet, certNetRevocation, CERTNET_PENDING_RELOAD_MS } = await import('../src/identra/schoolPortalState');
+  assert.equal(certNetRevocation({ status: 'revoked' }), null, 'X.509 rows keep their wording');
+  assert.equal(certNetRevocation({ status: 'revoked', certnet: null }), 'pending');
+  for (const state of ['pending', 'confirmed', 'failed'] as const) assert.equal(certNetRevocation({ status: 'revoked', certnet: state }), state);
+  assert.equal(certNetRevocation({ status: 'valid', certnet: null }), null, 'only a revocation');
+  assert.equal(awaitsCertNet([{ status: 'revoked', certnet: 'confirmed' }, { status: 'revoked', certnet: null }]), true);
+  assert.equal(awaitsCertNet([{ status: 'revoked', certnet: 'confirmed' }, { status: 'revoked', certnet: 'failed' }, { status: 'revoked' }]), false);
+  assert.equal(awaitsCertNet(null), false);
+  // The answer to a status change sets the row's CertNet state; a 409 (no state given) keeps the one it had.
+  const loaded = credentialsReducer(CREDENTIALS_LOADING, { type: 'loaded', items: [{ id: 'a', studentCode: 's', studentName: 'n', issuedAt: '2026-12-12T00:00:00.000Z', status: 'valid', canRevoke: true, certnet: null }], nextCursor: null, at: 0 });
+  const revoked = credentialsReducer(loaded, { type: 'statusChanged', id: 'a', status: 'revoked', certnet: 'pending' });
+  assert.equal(revoked.items?.[0]?.certnet, 'pending');
+  assert.equal(credentialsReducer(revoked, { type: 'statusChanged', id: 'a', status: 'revoked' }).items?.[0]?.certnet, 'pending');
+  // While one waits, the list rereads itself every few seconds (and, as any list, not while the tab is hidden).
+  assert.ok(CERTNET_PENDING_RELOAD_MS >= 2_000 && CERTNET_PENDING_RELOAD_MS <= 10_000);
+  mock.timers.enable({ apis: ['setInterval'] });
+  try {
+    const source = Object.assign(new EventTarget(), { visibilityState: 'visible' as DocumentVisibilityState });
+    let reloads = 0;
+    const stop = startAutoReload(() => { reloads += 1; }, () => false, source as unknown as Document, CERTNET_PENDING_RELOAD_MS);
+    mock.timers.tick(CERTNET_PENDING_RELOAD_MS * 2);
+    assert.equal(reloads, 2);
+    source.visibilityState = 'hidden';
+    source.dispatchEvent(new Event('visibilitychange'));
+    mock.timers.tick(CERTNET_PENDING_RELOAD_MS * 5);
+    assert.equal(reloads, 2, 'nothing while hidden');
+    stop();
+  } finally {
+    mock.timers.reset();
+  }
+});

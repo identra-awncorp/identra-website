@@ -5,7 +5,7 @@
 
 import type { DiplomaGuidedDemoPageCopy } from '../translations/demo/DiplomaGuidedDemoPageTranslations';
 import { SCHOOL_PORTAL_SAMPLE_ACCOUNTS } from '../translations/SchoolPortalPageTranslations';
-import { CERTNET_ACCOUNT_PREFIX, CERTNET_CONFIG, SAMPLE_CERTNET_ISSUER, SAMPLE_ISSUER } from './config';
+import { CERTNET_ACCOUNT_PREFIX, CERTNET_CONFIG, SAMPLE_CERTNET_ISSUER, SAMPLE_CERTNET_VERIFIER, SAMPLE_ISSUER, SAMPLE_VERIFIER } from './config';
 import { firstFailure, toCheckRows, type FailureReasonKey, type VerifierStepState } from './verifierSession';
 
 // Progress of the guided diploma demo (/{locale}/demo/diploma): receive the diploma into the web trial
@@ -24,9 +24,10 @@ export type GuidedRun = 'x509' | 'certnet';
 
 export const GUIDED_RUN_PARAM = 'truong';
 
-export const GUIDED_RUNS: Record<GuidedRun, { issuer: string; account: string }> = {
-  x509: { issuer: SAMPLE_ISSUER, account: SCHOOL_PORTAL_SAMPLE_ACCOUNTS[0] },
-  certnet: { issuer: SAMPLE_CERTNET_ISSUER, account: `${CERTNET_ACCOUNT_PREFIX}${SCHOOL_PORTAL_SAMPLE_ACCOUNTS[0]}` },
+/** `verifier`: the employer of the run; on CertNet the one identified by its DID, recognised through CertNet as well. */
+export const GUIDED_RUNS: Record<GuidedRun, { issuer: string; account: string; verifier: string }> = {
+  x509: { issuer: SAMPLE_ISSUER, account: SCHOOL_PORTAL_SAMPLE_ACCOUNTS[0], verifier: SAMPLE_VERIFIER },
+  certnet: { issuer: SAMPLE_CERTNET_ISSUER, account: `${CERTNET_ACCOUNT_PREFIX}${SCHOOL_PORTAL_SAMPLE_ACCOUNTS[0]}`, verifier: SAMPLE_CERTNET_VERIFIER },
 };
 
 /** The run the address asks for: in a build with CertNet, CertNet unless `?truong=x509`; without CertNet always `x509`. */

@@ -5,7 +5,7 @@
 
 import type { DiplomaGuidedDemoPageCopy } from '../translations/demo/DiplomaGuidedDemoPageTranslations';
 import { SCHOOL_PORTAL_SAMPLE_ACCOUNTS } from '../translations/SchoolPortalPageTranslations';
-import { CERTNET_ACCOUNT_PREFIX, SAMPLE_CERTNET_ISSUER, SAMPLE_ISSUER } from './config';
+import { CERTNET_ACCOUNT_PREFIX, CERTNET_CONFIG, SAMPLE_CERTNET_ISSUER, SAMPLE_ISSUER } from './config';
 import { firstFailure, toCheckRows, type FailureReasonKey, type VerifierStepState } from './verifierSession';
 
 // Progress of the guided diploma demo (/{locale}/demo/diploma): receive the diploma into the web trial
@@ -15,8 +15,10 @@ import { firstFailure, toCheckRows, type FailureReasonKey, type VerifierStepStat
 // ---- Which school runs the demo ------------------------------------------------------------------
 
 /**
- * `x509`: the first sample school, recognised through Identra's list (the page as it always was). `certnet`:
- * the sample school recognised through CertNet, chosen with `?truong=certnet`, only in a build with CertNet.
+ * `x509`: the first sample school, recognised through Identra's list. `certnet`: the sample school recognised through
+ * CertNet, only in a build with CertNet. A build with CertNet opens the CertNet run by default and the X.509 one with
+ * `?truong=x509` (its switch); a build without CertNet always runs `x509` and ignores the parameter, as before.
+ * `?truong=certnet` (links shared before CertNet became the default) still opens the CertNet run.
  */
 export type GuidedRun = 'x509' | 'certnet';
 
@@ -27,12 +29,16 @@ export const GUIDED_RUNS: Record<GuidedRun, { issuer: string; account: string }>
   certnet: { issuer: SAMPLE_CERTNET_ISSUER, account: `${CERTNET_ACCOUNT_PREFIX}${SCHOOL_PORTAL_SAMPLE_ACCOUNTS[0]}` },
 };
 
-/** The run the address asks for; without CertNet in the build the parameter is ignored. */
+/** The run the address asks for: in a build with CertNet, CertNet unless `?truong=x509`; without CertNet always `x509`. */
 export const guidedRunFor = (search: URLSearchParams, certnet: boolean): GuidedRun =>
-  certnet && search.get(GUIDED_RUN_PARAM) === 'certnet' ? 'certnet' : 'x509';
+  certnet && search.get(GUIDED_RUN_PARAM) !== 'x509' ? 'certnet' : 'x509';
 
-/** The query string that opens a run (empty for the default one). */
-export const guidedRunSearch = (run: GuidedRun): string => (run === 'certnet' ? `?${GUIDED_RUN_PARAM}=certnet` : '');
+/**
+ * The query string that opens a run: always explicit in a build with CertNet (a link keeps meaning the same run),
+ * empty without CertNet (there is only one run).
+ */
+export const guidedRunSearch = (run: GuidedRun, certnet: boolean = CERTNET_CONFIG !== null): string =>
+  certnet ? `?${GUIDED_RUN_PARAM}=${run}` : '';
 
 /** The page's copy for a run: the CertNet run replaces the sentences about Identra's list and the certificate. */
 export const guidedCopyFor = (copy: DiplomaGuidedDemoPageCopy, run: GuidedRun): DiplomaGuidedDemoPageCopy => {

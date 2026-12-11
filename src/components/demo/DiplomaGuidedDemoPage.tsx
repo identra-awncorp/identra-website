@@ -635,8 +635,8 @@ function RunSwitch({ run, copy }: { run: GuidedRun; copy: DiplomaGuidedDemoPageC
     <nav aria-label={copy.label} className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3" data-testid="guided-run-switch">
       <span className="type-body-sm text-slate-600">{copy.label}</span>
       <span className="inline-flex flex-wrap gap-1 self-start rounded-full bg-white p-1 ring-1 ring-slate-200">
-        {option('x509', copy.x509)}
         {option('certnet', copy.certnet)}
+        {option('x509', copy.x509)}
       </span>
       <span className="type-body-sm text-slate-500">{copy.hint}</span>
     </nav>
@@ -1031,7 +1031,7 @@ export default function DiplomaGuidedDemoPage() {
   const skewMinutes = Math.round(Math.abs(clockOffsetMs) / 60_000);
 
   return (
-    <div className="bg-[#FAFBFD] pb-28 lg:pb-20" data-testid="guided-page" data-position={position} data-run={run === 'certnet' ? run : undefined}>
+    <div className="bg-[#FAFBFD] pb-28 lg:pb-20" data-testid="guided-page" data-position={position} data-run={certnet ? run : undefined}>
       <div className="mx-auto max-w-7xl space-y-8 px-6 pt-8 sm:pt-10">
         <Link to={viewToPath('demo', language)} className={`type-control inline-flex min-h-11 items-center gap-2 text-slate-700 hover:text-[#354CE1] ${focusRing}`} data-testid="guided-back">
           <ArrowLeft aria-hidden="true" className="h-4 w-4" />

@@ -933,8 +933,8 @@ export default function SchoolPortalPage() {
   const issuer = auth.status === 'signedIn' ? auth.session.issuer : SAMPLE_ISSUER;
   const copy = schoolCopyFor(getLocalizedRecord(SCHOOL_PORTAL_PAGE_TRANSLATIONS, locale, 'SCHOOL_PORTAL_PAGE_TRANSLATIONS'), issuer);
   const employerDemoPath = demoScenarioPath('apply-job', language);
-  // A student of the CertNet school tries the trial wallet with that school's run of the guided demo.
-  const trialWalletPath = `${demoScenarioPath('diploma', language)}${issuer === SAMPLE_CERTNET_ISSUER ? guidedRunSearch('certnet') : ''}`;
+  // A student tries the trial wallet with their own school's run of the guided demo (explicit in a build with CertNet).
+  const trialWalletPath = `${demoScenarioPath('diploma', language)}${guidedRunSearch(issuer === SAMPLE_CERTNET_ISSUER ? 'certnet' : 'x509')}`;
 
   useEffect(() => {
     rememberedSession = auth.status === 'signedIn' ? { session: auth.session, clockOffsetMs: auth.clockOffsetMs } : null;

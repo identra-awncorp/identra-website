@@ -123,7 +123,7 @@ test('a failed employer result is never a pass: not in step 2, not after the rev
   assert.equal(afterRevoke.refusedBy, null, 'only a failure AT the revocation ends step 3');
 });
 
-// ---- The CertNet run (?truong=certnet), only in a build with CertNet ---------------------------------
+// ---- The CertNet run: the default in a build with CertNet; ?truong=x509 the other one ---------------
 
 test('without CertNet in the build the run parameter is ignored: always the first school, as before', () => {
   assert.equal(CERTNET_CONFIG, null, 'tests run as a build without CertNet');
@@ -131,15 +131,21 @@ test('without CertNet in the build the run parameter is ignored: always the firs
     assert.equal(guidedRunFor(new URLSearchParams(search), CERTNET_CONFIG !== null), 'x509');
   }
   assert.deepEqual(GUIDED_RUNS.x509, { issuer: 'truong-mau', account: 'sv001' });
+  assert.equal(guidedRunSearch('x509'), '', 'no parameter in links of such a build');
+  assert.equal(guidedRunSearch('certnet', false), '');
 });
 
-test('with CertNet in the build, ?truong=certnet runs the demo as the CertNet school\'s sample student', () => {
+test('with CertNet in the build the CertNet school\'s sample student runs by default; ?truong=x509 opens the first school; old ?truong=certnet links still work', () => {
+  assert.equal(guidedRunFor(new URLSearchParams(''), true), 'certnet');
   assert.equal(guidedRunFor(new URLSearchParams('?truong=certnet'), true), 'certnet');
-  assert.equal(guidedRunFor(new URLSearchParams(''), true), 'x509');
-  assert.equal(guidedRunFor(new URLSearchParams('?truong=other'), true), 'x509');
+  assert.equal(guidedRunFor(new URLSearchParams('?truong=other'), true), 'certnet');
+  assert.equal(guidedRunFor(new URLSearchParams('?truong=x509'), true), 'x509');
   assert.deepEqual(GUIDED_RUNS.certnet, { issuer: 'truong-mau-certnet', account: 'cn-sv001' });
-  assert.equal(guidedRunSearch('certnet'), '?truong=certnet');
-  assert.equal(guidedRunSearch('x509'), '');
+  assert.equal(guidedRunSearch('certnet', true), '?truong=certnet');
+  assert.equal(guidedRunSearch('x509', true), '?truong=x509');
+  for (const run of ['x509', 'certnet'] as const) {
+    assert.equal(guidedRunFor(new URLSearchParams(guidedRunSearch(run, true)), true), run, `a link to ${run} opens ${run}`);
+  }
 });
 
 for (const locale of ['vi', 'en'] as const) {

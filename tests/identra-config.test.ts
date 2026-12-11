@@ -8,7 +8,7 @@
 // malformed combination refused at start instead of quietly falling back to something else.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CERTNET_CONFIG, resolveCertNetConfig, resolveIdentraApiUrl } from '../src/identra/config';
+import { CERTNET_CONFIG, certNetPublicUrl, certNetRecordUrls, resolveCertNetConfig, resolveIdentraApiUrl } from '../src/identra/config';
 
 test('CertNet path: off by default (nothing set, empty or blank values), and off in this build', () => {
   assert.equal(resolveCertNetConfig(undefined, undefined), null);
@@ -207,4 +207,16 @@ test('the guided demo on a dev server with the local network: the marker in the 
   // On a phone the school and employer sides and the wallet are tabs; the marker sits outside all three.
   assert.ok(html.indexOf('data-testid="guided-instructions"') < page && page < html.indexOf('data-testid="guided-actor-school"'), 'outside every tab');
   assert.ok(page < html.indexOf('id="demo-wallet"'));
+});
+
+test('"Check on CertNet" links: the address requests really go to, with the path prefix; the DID and the type URL-encoded', () => {
+  const live = resolveCertNetConfig('https://api-certnet.awncorp.vn', 'testnet')!;
+  assert.equal(certNetPublicUrl(live), 'https://api-certnet.awncorp.vn');
+  assert.equal(certNetPublicUrl(resolveCertNetConfig('https://gateway.certnet.example/certnet/', 'testnet')!), 'https://gateway.certnet.example/certnet');
+  assert.equal(certNetPublicUrl(resolveCertNetConfig('http://127.0.0.1:47480', 'local')!), 'http://127.0.0.1:47480', 'a local test build links to the loopback gateway it uses');
+  const did = 'did:certnet:testnet:f470765d4697dd02009ed23ed012d01f';
+  assert.deepEqual(certNetRecordUrls(certNetPublicUrl(live), did, 'https://identra.awncorp.vn/vct/bang-tot-nghiep/v1'), {
+    didDocument: 'https://api-certnet.awncorp.vn/v1/dids/did%3Acertnet%3Atestnet%3Af470765d4697dd02009ed23ed012d01f',
+    accreditation: 'https://api-certnet.awncorp.vn/v1/trust-registry/issuers/did%3Acertnet%3Atestnet%3Af470765d4697dd02009ed23ed012d01f?vcType=https%3A%2F%2Fidentra.awncorp.vn%2Fvct%2Fbang-tot-nghiep%2Fv1',
+  });
 });

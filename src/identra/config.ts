@@ -96,6 +96,22 @@ export const CERTNET_CONFIG = resolveCertNetConfig(env?.VITE_CERTNET_GATEWAY_URL
   testSwitch: env?.VITE_CERTNET_ALLOW_LOCAL_FOR_TESTS,
 });
 
+/**
+ * Where a person opens the gateway's public records: the address requests really go to (`fetchOrigin`, the loopback
+ * origin in a local test build) with the gateway's path prefix.
+ */
+export const certNetPublicUrl = (config: Pick<CertNetConfig, 'gatewayUrl' | 'fetchOrigin'>): string =>
+  `${config.fetchOrigin}${new URL(config.gatewayUrl).pathname.replace(/\/$/, '')}`;
+
+/**
+ * The two public CertNet records an outsider can open to check an issuer themselves (contract 0.2.0, the same requests
+ * the SDK makes): its DID document (signing keys) and its trust-registry record for one type of document.
+ */
+export const certNetRecordUrls = (gateway: string, did: string, vcType: string): { didDocument: string; accreditation: string } => ({
+  didDocument: `${gateway}/v1/dids/${encodeURIComponent(did)}`,
+  accreditation: `${gateway}/v1/trust-registry/issuers/${encodeURIComponent(did)}?vcType=${encodeURIComponent(vcType)}`,
+});
+
 /** The issuer and verifier this website demonstrates (vc-api.md sections 4-6). */
 export const SAMPLE_ISSUER = 'truong-mau';
 /**

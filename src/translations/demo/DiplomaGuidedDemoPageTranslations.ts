@@ -122,7 +122,7 @@ export interface DiplomaGuidedDemoPageCopy {
   /** The choice between the two sample schools, shown only in a build with CertNet. */
   runSwitch: { label: string; x509: string; certnet: string; hint: string };
   /**
-   * The CertNet run (?truong=certnet): what replaces the sentences about Identra's list and the certificate.
+   * The CertNet run (the default in a build with CertNet; ?truong=certnet): what replaces the sentences about Identra's list and the certificate.
    * That school is recognised through CertNet and shown by its identifier, with the name the recognising body wrote on CertNet when there is one.
    */
   certnetRun: Pick<DiplomaGuidedDemoPageCopy, 'happenedReceive' | 'happenedReceiveUnchecked' | 'contactChecks' | 'endRootTitle' | 'endRootBody'> & {

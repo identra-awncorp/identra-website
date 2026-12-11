@@ -12,6 +12,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useInertAppRoot, useIsTouchDevice } from '../../hooks/useModalLayer';
 import { useNow } from '../../hooks/useNow';
 import { IDENTRA_API_ORIGIN, IDENTRA_API_URL, SAMPLE_VERIFIER, SAMPLE_VERIFIER_ORGANISATION, SAMPLE_VERIFIER_SCENARIO } from '../../identra/config';
+import { DIPLOMA_VCT } from '../../identra/demoWalletModel';
 import {
   certNetIssuerId,
   certNetIssuerName,
@@ -44,6 +45,7 @@ import {
 } from '../../translations/demo/ApplyJobVerifierDialogTranslations';
 import { fillNodes } from '../../utils/fillTemplate';
 import { getLocalizedRecord } from '../../utils/i18nRuntime';
+import CertNetRecordLinks from '../CertNetRecordLinks';
 import CertNetTestBuildMarker, { CERTNET_TEST_BUILD } from '../CertNetTestBuildMarker';
 import IdentraErrorBoundary from '../IdentraErrorBoundary';
 import IdentraIssuerId, { IssuerIdText, IssuerNameText } from '../IdentraIssuerId';
@@ -231,6 +233,8 @@ export function ApplyJobVerifierResult({
           </dd>
         </div>
       </dl>
+      {/* The sample verifier's scenario asks for the diploma: its recognition is looked up for that type. */}
+      {issuerDid && <CertNetRecordLinks did={issuerDid} vcType={DIPLOMA_VCT} language={language} />}
       {certnet && !issuerDid && <p className="type-body-sm text-slate-600" data-testid="verifier-certnet-note">{copy.certnetNote}</p>}
       {checkedAt && <p className="type-body-sm text-slate-600">{fill(copy.checkedAt, { time: checkedAt })}</p>}
 

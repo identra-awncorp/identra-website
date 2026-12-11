@@ -76,7 +76,10 @@ for (const locale of ['vi', 'en'] as const) {
       assert.ok(!/certnet|guided-run-switch|data-run=/i.test(plain));
       return;
     }
-    assert.ok(plain.includes('data-testid="guided-run-switch"') && !plain.includes('data-run='));
-    assert.ok(asked.includes('data-run="certnet"') && asked.includes('href="' + demoScenarioPath('diploma', locale) + '?truong=certnet"'));
+    // CertNet is the default run; ?truong=x509 opens the other, and both switch links name their run.
+    const x509 = await renderPage(`/${locale}/demo/diploma?truong=x509`);
+    assert.ok(plain.includes('data-testid="guided-run-switch"') && plain.includes('data-run="certnet"'));
+    assert.ok(asked.includes('data-run="certnet"') && x509.includes('data-run="x509"'));
+    for (const run of ['certnet', 'x509']) assert.ok(plain.includes('href="' + demoScenarioPath('diploma', locale) + '?truong=' + run + '"'), run);
   });
 }

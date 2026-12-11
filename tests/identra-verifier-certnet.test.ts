@@ -349,3 +349,22 @@ test('UX-014: with no CertNet name the wallet does not claim CertNet recorded no
     assert.match(copy.certnetAbout, /chưa trả lời|did not answer/);
   }
 });
+
+// ---- "Check on CertNet": the public records beside a CertNet issuer (shared with the product page) ----
+
+test('"Check on CertNet": two links to the gateway\'s public records (new tab, no opener, no referrer), the sentence, in every locale; nothing without a gateway', async () => {
+  const { default: CertNetRecordLinks } = await import('../src/components/CertNetRecordLinks');
+  const { CERTNET_RECORD_LINKS_TRANSLATIONS: L } = await import('../src/translations/CertNetRecordLinksTranslations');
+  const did = 'did:certnet:testnet:f470765d4697dd02009ed23ed012d01f';
+  const vct = 'https://identra.awncorp.vn/vct/bang-tot-nghiep/v1';
+  assert.equal(renderToStaticMarkup(createElement(CertNetRecordLinks, { did, vcType: vct, language: 'vi' })), '', 'this build has no CertNet: nothing');
+  for (const language of ['en', 'es', 'ja', 'de', 'vi'] as const) {
+    const html = renderToStaticMarkup(createElement(CertNetRecordLinks, { did, vcType: vct, language, gatewayUrl: 'https://api-certnet.awncorp.vn' }));
+    const links = [...html.matchAll(/<a ([^>]*)>/g)].map((m) => m[1]);
+    assert.equal(links.length, 2, language);
+    assert.ok(links[0].includes('href="https://api-certnet.awncorp.vn/v1/dids/did%3Acertnet%3Atestnet%3Af470765d4697dd02009ed23ed012d01f"'), links[0]);
+    assert.ok(links[1].includes('href="https://api-certnet.awncorp.vn/v1/trust-registry/issuers/did%3Acertnet%3Atestnet%3Af470765d4697dd02009ed23ed012d01f?vcType=https%3A%2F%2Fidentra.awncorp.vn%2Fvct%2Fbang-tot-nghiep%2Fv1"'), links[1]);
+    for (const a of links) assert.ok(a.includes('target="_blank"') && a.includes('rel="noopener noreferrer"'), a);
+    for (const text of Object.values(L[language])) assert.ok(html.replaceAll('&#x27;', "'").includes(text), `${language}: ${text}`);
+  }
+});

@@ -30,6 +30,7 @@ import {
 } from '../../identra/demoWalletModel';
 import { certNetIssuerId, formatCountdown, secondsUntil } from '../../identra/verifierSession';
 import { DEMO_WALLET_PANEL_TRANSLATIONS, type DemoWalletPanelCopy } from '../../translations/demo/DemoWalletPanelTranslations';
+import CertNetRecordLinks from '../CertNetRecordLinks';
 import CertNetTestBuildMarker, { CERTNET_TEST_BUILD } from '../CertNetTestBuildMarker';
 import IdentraIssuerId, { IssuerNameText } from '../IdentraIssuerId';
 
@@ -490,6 +491,7 @@ export default function DemoWalletPanel({ locale, inbox, generation, clockOffset
                 </span>
               </p>
             )}
+            {issuer?.trustPath === 'did' && issuer.did && <CertNetRecordLinks did={issuer.did} vcType={item.summary.vct} language={locale} />}
             <section className={card} aria-labelledby="demo-wallet-fields">
               <h4 id="demo-wallet-fields" className="type-card-title-sm text-[#0F1E36]">{copy.fieldsSection}</h4>
               {!item.details && lookup?.state === 'loading' && (
@@ -588,7 +590,7 @@ export default function DemoWalletPanel({ locale, inbox, generation, clockOffset
       <div className="space-y-4 pt-4" data-testid="wallet-offer-saved">
         <span aria-hidden="true" className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><Check className="h-8 w-8" strokeWidth={3} /></span>
         <h3 id="demo-wallet-screen-title" tabIndex={-1} className="type-featured-title text-center text-[#0F1E36] focus:outline-none">{copy.savedTitle}</h3>
-        <SavedIssuer screen={screen} copy={copy} />
+        <SavedIssuer screen={screen} copy={copy} vct={held.find((candidate) => candidate.summary.id === screen.credentialId)?.summary.vct} locale={locale} />
       </div>
     );
     actions = (
@@ -674,7 +676,7 @@ export default function DemoWalletPanel({ locale, inbox, generation, clockOffset
  * recognising body wrote on CertNet when the check made at this receipt returned one, then the complete identifier
  * (always) and who wrote the name. Then what the wallet established.
  */
-export function SavedIssuer({ screen, copy }: { screen: Extract<WalletScreen, { name: 'offerSaved' }>; copy: DemoWalletPanelCopy }) {
+export function SavedIssuer({ screen, copy, vct, locale }: { screen: Extract<WalletScreen, { name: 'offerSaved' }>; copy: DemoWalletPanelCopy; vct?: string; locale?: WalletLocale }) {
   return (
     <>
       {screen.issuerName && (
@@ -691,6 +693,7 @@ export function SavedIssuer({ screen, copy }: { screen: Extract<WalletScreen, { 
           </div>
           {screen.issuerDisplayName && <p className="type-body-sm text-center text-slate-600">{copy.issuerNameNote}</p>}
           <p className="type-body text-center text-slate-700">{screen.checked ? copy.savedLeadCertNet : copy.savedLeadCertNetUnchecked}</p>
+          {vct && locale && <CertNetRecordLinks did={screen.issuerDid} vcType={vct} language={locale} />}
         </>
       ) : (
         <p className="type-body text-center text-slate-700">{screen.checked ? copy.savedLead : copy.savedLeadUnchecked}</p>

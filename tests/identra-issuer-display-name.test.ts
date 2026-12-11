@@ -70,6 +70,8 @@ const failure = (id: string, code: string, extra: Record<string, unknown> = {}):
 };
 const employer = (result: SessionResult, locale: typeof LOCALES[number] = 'vi') =>
   renderToStaticMarkup(createElement(ApplyJobVerifierResult, { result, copy: T[locale], language: locale, verifierName: 'Nhà tuyển dụng mẫu (DEMO)' }));
+const employer2 = (result: SessionResult, props: Record<string, unknown>) =>
+  renderToStaticMarkup(createElement(ApplyJobVerifierResult, { result, copy: T.vi, language: 'vi', verifierName: 'Nhà tuyển dụng mẫu (DEMO)', ...props }));
 const issuerBlock = (html: string) => html.match(/data-testid="verifier-issuer-certnet"[\s\S]*?<\/dd>/)?.[0] ?? '';
 
 test('employer: a name is the primary line, with the complete DID in the same place and one line saying who wrote it, in every language', () => {
@@ -87,6 +89,20 @@ test('employer: a name is the primary line, with the complete DID in the same pl
     // The signer row still names the complete DID.
     assert.ok(textOf(html.match(/data-group="signer"[\s\S]*?<\/li>/)![0]).includes(DID), `${locale}: signer row`);
   }
+});
+
+test('employer: the "Check on CertNet" links only for an issuer DID of the network of this build', () => {
+  const links = (did: string, network: string) => employer2(success({ issuerDid: did }), { certnetNetwork: network, certnetGatewayUrl: 'https://api-certnet.awncorp.vn' });
+  assert.match(links(DID, 'testnet'), /data-testid="certnet-record-links"/);
+  assert.match(links(DID, 'testnet'), /vcType=https%3A%2F%2Fidentra\.awncorp\.vn%2Fvct%2Fbang-tot-nghiep%2Fv1/, 'the diploma type by default');
+  assert.doesNotMatch(links(DID, 'mainnet'), /certnet-record-links/);
+  assert.doesNotMatch(links(DID.replace(':testnet:', ':local:'), 'testnet'), /certnet-record-links/);
+  assert.match(employer2(success(), { certnetNetwork: 'testnet', certnetGatewayUrl: 'https://api-certnet.awncorp.vn', vcType: 'urn:other' }), /vcType=urn%3Aother/);
+  // The block names itself by its visible heading, not by a second copy of its text.
+  const html = links(DID, 'testnet');
+  const id = html.match(/<section aria-labelledby="([^"]+)" class="[^"]*" data-testid="certnet-record-links"/)?.[1];
+  assert.ok(id && html.includes(`<p id="${id}"`), html.slice(0, 300));
+  assert.doesNotMatch(html, /<section aria-label="[^"]*"[^>]*certnet-record-links/);
 });
 
 test('employer: no name (null, absent, or one the rules refuse) is exactly the DID alone, with today\'s note', () => {

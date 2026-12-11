@@ -11,7 +11,7 @@ import { createVerifierClient, type SessionResult } from '@identra/sdk-client';
 import { useLanguage } from '../../context/LanguageContext';
 import { useInertAppRoot, useIsTouchDevice } from '../../hooks/useModalLayer';
 import { useNow } from '../../hooks/useNow';
-import { IDENTRA_API_ORIGIN, IDENTRA_API_URL, SAMPLE_VERIFIER, SAMPLE_VERIFIER_ORGANISATION, SAMPLE_VERIFIER_SCENARIO } from '../../identra/config';
+import { CERTNET_CONFIG, IDENTRA_API_ORIGIN, IDENTRA_API_URL, SAMPLE_VERIFIER, SAMPLE_VERIFIER_ORGANISATION, SAMPLE_VERIFIER_SCENARIO } from '../../identra/config';
 import { DIPLOMA_VCT } from '../../identra/demoWalletModel';
 import {
   certNetIssuerId,
@@ -126,6 +126,9 @@ export function ApplyJobVerifierResult({
   verifierName,
   showFailureHint = true,
   testBuild = CERTNET_TEST_BUILD,
+  vcType = DIPLOMA_VCT,
+  certnetNetwork = CERTNET_CONFIG?.network,
+  certnetGatewayUrl,
 }: {
   result: SessionResult;
   copy: ApplyJobVerifierDialogCopy;
@@ -136,6 +139,12 @@ export function ApplyJobVerifierResult({
   showFailureHint?: boolean;
   /** A build made with the test-only CertNet switch: every CertNet result carries the test-build marker. */
   testBuild?: boolean;
+  /** The credential type whose recognition the "Check on CertNet" links look up; the sample verifier asks for the diploma. */
+  vcType?: string;
+  /** The CertNet network this build talks to: links are shown only for an issuer DID of that network. */
+  certnetNetwork?: string;
+  /** Tests only: the gateway the links point to (default: this build's). */
+  certnetGatewayUrl?: string;
 }) {
   const rows = toCheckRows(result);
   const failure = firstFailure(rows);
@@ -233,8 +242,8 @@ export function ApplyJobVerifierResult({
           </dd>
         </div>
       </dl>
-      {/* The sample verifier's scenario asks for the diploma: its recognition is looked up for that type. */}
-      {issuerDid && <CertNetRecordLinks did={issuerDid} vcType={DIPLOMA_VCT} language={language} />}
+      {/* A DID of another network than this build's would link to records of a register it was not looked up in. */}
+      {issuerDid && issuerDid.split(':')[2] === certnetNetwork && <CertNetRecordLinks did={issuerDid} vcType={vcType} language={language} gatewayUrl={certnetGatewayUrl} />}
       {certnet && !issuerDid && <p className="type-body-sm text-slate-600" data-testid="verifier-certnet-note">{copy.certnetNote}</p>}
       {checkedAt && <p className="type-body-sm text-slate-600">{fill(copy.checkedAt, { time: checkedAt })}</p>}
 

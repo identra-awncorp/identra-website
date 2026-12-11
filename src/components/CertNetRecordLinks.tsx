@@ -4,6 +4,7 @@
  */
 
 import { ExternalLink } from 'lucide-react';
+import { useId } from 'react';
 import { CERTNET_CONFIG, certNetPublicUrl, certNetRecordUrls } from '../identra/config';
 import { CERTNET_RECORD_LINKS_TRANSLATIONS } from '../translations/CertNetRecordLinksTranslations';
 import { getLocalizedRecord } from '../utils/i18nRuntime';
@@ -26,6 +27,7 @@ export default function CertNetRecordLinks({
   gatewayUrl?: string | null;
   className?: string;
 }) {
+  const headingId = useId();
   if (!gatewayUrl) return null;
   const copy = getLocalizedRecord(CERTNET_RECORD_LINKS_TRANSLATIONS, language as keyof typeof CERTNET_RECORD_LINKS_TRANSLATIONS, 'CERTNET_RECORD_LINKS_TRANSLATIONS');
   const urls = certNetRecordUrls(gatewayUrl, did, vcType);
@@ -44,8 +46,8 @@ export default function CertNetRecordLinks({
     </li>
   );
   return (
-    <section aria-label={copy.title} className={`type-body-sm rounded-2xl bg-[#EEF1FF] px-4 py-3 text-left font-normal text-slate-700 ${className}`} data-testid="certnet-record-links">
-      <p className="font-semibold text-[#0F1E36]">{copy.title}</p>
+    <section aria-labelledby={headingId} className={`type-body-sm rounded-2xl bg-[#EEF1FF] px-4 py-3 text-left font-normal text-slate-700 ${className}`} data-testid="certnet-record-links">
+      <p id={headingId} className="font-semibold text-[#0F1E36]">{copy.title}</p>
       <ul className="mt-1 space-y-1">
         {link(urls.didDocument, copy.didDocument, 'certnet-record-did')}
         {link(urls.accreditation, copy.accreditation, 'certnet-record-accreditation')}

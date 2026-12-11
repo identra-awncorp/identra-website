@@ -38,7 +38,8 @@ export type VerifierStepState =
       status: 'pending' | 'request_retrieved';
       reconnecting: boolean;
     }
-  | { phase: 'verified' | 'failed'; sessionId: string; verifierName: string; result: SessionResult }
+  /** `verifierDid`: the verifier's DID when it is recognised through CertNet (the session names it), else null. */
+  | { phase: 'verified' | 'failed'; sessionId: string; verifierName: string; verifierDid?: string | null; result: SessionResult }
   /** A phone that scanned the code answered "do not share" (LG-14): nothing was checked, there is no result. */
   | { phase: 'declined'; sessionId: string }
   | { phase: 'expired' }
@@ -68,6 +69,7 @@ const answerState = (session: VerificationSession): VerifierStepState | null => 
       phase: session.result.ok ? 'verified' : 'failed',
       sessionId: session.id,
       verifierName: session.verifier.name,
+      verifierDid: session.verifier.did ?? null,
       result: session.result,
     };
   }
@@ -582,30 +584,6 @@ export const certNetIssuerId = (value: unknown): string | null => (typeof value 
 export const certNetIssuerName = (value: unknown): string | null => {
   const name = sanitizeIssuerDisplayName(value);
   return name !== null && name === value ? name : null;
-};
-
-/**
- * The DIDs of verifiers identified on CertNet, by session id (ADR-0020 addendum 2026-12-12). The API names a session's
- * verifier with `verifier.did` beside its name (null on X.509); the SDK client keeps only the name, so the page reads the
- * DID from the same answer on its way through `fetch` (never changing it). Only a DID of the CertNet form is kept.
- */
-export const createVerifierDidRecorder = (doFetch: typeof fetch = (...args) => globalThis.fetch(...args)) => {
-  const dids = new Map<string, string>();
-  const observing: typeof fetch = async (input, init) => {
-    const response = await doFetch(input, init);
-    const url = input instanceof Request ? input.url : String(input);
-    if (response.ok && /\/v1\/verification\/sessions\/[^/?]+$/.test(new URL(url, 'https://x.invalid').pathname)) {
-      try {
-        const body = (await response.clone().json()) as { id?: unknown; verifier?: { did?: unknown } } | null;
-        const did = certNetIssuerId(body?.verifier?.did);
-        if (did && typeof body?.id === 'string') dids.set(body.id, did);
-      } catch {
-        // Not JSON: the client reports it; there is no DID to keep.
-      }
-    }
-    return response;
-  };
-  return { fetch: observing, didOf: (sessionId: string): string | null => dids.get(sessionId) ?? null };
 };
 
 /** Whole seconds left until an ISO instant, never negative. */

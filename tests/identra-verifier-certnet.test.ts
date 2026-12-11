@@ -17,7 +17,6 @@ import { DID_PRESENTATION_CHECK_IDS, type SessionResult } from '@identra/sdk-cli
 import { ApplyJobVerifierResult, CheckList } from '../src/components/demo/ApplyJobVerifierDialog';
 import {
   certNetIssuerId,
-  createVerifierDidRecorder,
   firstFailure,
   isFinalFailure,
   toCheckRows,
@@ -419,20 +418,12 @@ test('the X.509 sample employer is shown exactly as before (no DID, its trust-li
   assert.ok(textOf(html).includes('Nhà tuyển dụng mẫu (DEMO)'));
 });
 
-test('the verifier DID is read from the session answer on its way to the client, only in the CertNet form and only for a session', async () => {
-  const answers: Record<string, unknown> = {
-    '/v1/verification/sessions/sess-did-0000000001': { id: 'sess-did-0000000001', verifier: { name: 'N', did: VERIFIER_DID } },
-    '/v1/verification/sessions/sess-x509-000000001': { id: 'sess-x509-000000001', verifier: { name: 'N', did: null } },
-    '/v1/verification/sessions/sess-odd-0000000001': { id: 'sess-odd-0000000001', verifier: { name: 'N', did: 'did:web:evil.example' } },
-    '/v1/verification/sessions': { id: 'sess-created-00000001', verifier: { name: 'N', did: VERIFIER_DID } },
-  };
-  const recorder = createVerifierDidRecorder(async (input) => new Response(JSON.stringify(answers[new URL(String(input)).pathname] ?? {}), { status: 200 }));
-  for (const path of Object.keys(answers)) {
-    const response = await recorder.fetch(`https://api-identra.awncorp.vn${path}`);
-    assert.deepEqual(await response.json(), answers[path], 'the answer reaches the client unchanged');
-  }
-  assert.equal(recorder.didOf('sess-did-0000000001'), VERIFIER_DID);
-  assert.equal(recorder.didOf('sess-x509-000000001'), null);
-  assert.equal(recorder.didOf('sess-odd-0000000001'), null, 'only a did:certnet DID');
-  assert.equal(recorder.didOf('sess-created-00000001'), null, 'only the session answer names it');
+
+test('a final session keeps the verifier DID the SDK client read (null on X.509)', async () => {
+  const { verifierStepReducer } = await import('../src/identra/verifierSession');
+  const result = { ok: true, checks: [], verifiedAt: '2026-12-12T00:00:00.000Z' } as unknown as SessionResult;
+  const answer = (verifier: { name: string; did?: string }) =>
+    verifierStepReducer({ phase: 'creating' }, { type: 'answer', session: { id: 's', status: 'verified', verifier, expiresAt: '', serverTime: '', result } as never });
+  assert.equal((answer({ name: 'N', did: VERIFIER_DID }) as { verifierDid?: string | null }).verifierDid, VERIFIER_DID);
+  assert.equal((answer({ name: 'N' }) as { verifierDid?: string | null }).verifierDid, null);
 });

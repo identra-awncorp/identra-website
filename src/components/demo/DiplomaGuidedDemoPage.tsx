@@ -42,7 +42,6 @@ import {
 import { PortalApiError, type IssuedCredential, type PortalSession } from '../../identra/schoolPortalClient';
 import { certNetRevocation, schoolCopyFor, signInProblemFor, type SignInProblem } from '../../identra/schoolPortalState';
 import {
-  createVerifierDidRecorder,
   firstFailure,
   formatCountdown,
   INITIAL_VERIFIER_STEP_STATE,
@@ -81,8 +80,7 @@ type Locale2 = 'vi' | 'en';
 type Actor = 'school' | 'employer' | 'wallet';
 
 // The verifier of the CertNet run is named by its DID too: read from the session answers on their way to the client.
-const verifierDids = createVerifierDidRecorder();
-const verifierClient = createVerifierClient({ baseUrl: IDENTRA_API_URL, apiOrigin: IDENTRA_API_ORIGIN, fetch: verifierDids.fetch });
+const verifierClient = createVerifierClient({ baseUrl: IDENTRA_API_URL, apiOrigin: IDENTRA_API_ORIGIN });
 /** Beyond this the device clock is called wrong (the wallet allows 60 s of skew on a request's issue time). */
 const CLOCK_SKEW_NOTICE_MS = 60_000;
 
@@ -503,7 +501,7 @@ function EmployerCheck({
               copy={dialogCopy}
               language={language}
               verifierName={state.verifierName}
-              {...(didVerifier && { verifierDid: verifierDids.didOf(state.sessionId) })}
+              {...(didVerifier && { verifierDid: state.verifierDid ?? null })}
               showFailureHint={false}
             />
           </div>

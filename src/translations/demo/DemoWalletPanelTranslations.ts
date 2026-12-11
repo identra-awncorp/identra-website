@@ -81,6 +81,8 @@ export interface DemoWalletPanelCopy {
   savedIssuerCertNet: string;
   savedIssuerCertNetUnchecked: string;
   savedLeadCertNet: string;
+  /** Under the saved document of an issuer whose DID is on CertNet's test network. */
+  certnetTestnetNote: string;
   savedLeadCertNetUnchecked: string;
   viewDocument: string;
   nothingSaved: string;
@@ -214,6 +216,7 @@ const vi: DemoWalletPanelCopy = {
   savedLeadUnchecked: 'Giấy tờ đã được lưu. Ví chưa kiểm được trạng thái của nó lúc nhận; hãy kiểm tra lại khi có mạng.',
   savedIssuerCertNet: 'Nơi cấp được công nhận trên CertNet, mã định danh:',
   savedIssuerCertNetUnchecked: 'Nơi cấp tra cứu qua CertNet, mã định danh:',
+  certnetTestnetNote: 'CertNet ở đây là mạng thử nghiệm (testnet), chưa phải mạng chính thức.',
   savedLeadCertNet: 'Giấy tờ đã qua kiểm tra: chữ ký khớp với khóa của nơi cấp trên CertNet, nơi cấp được công nhận cho loại giấy tờ này và giấy tờ còn hiệu lực.',
   savedLeadCertNetUnchecked: 'Giấy tờ đã được lưu nhưng chưa kiểm xong: lúc nhận, CertNet hoặc nơi cấp chưa trả lời. Hãy kiểm tra lại sau.',
   viewDocument: 'Xem giấy tờ',
@@ -384,6 +387,7 @@ const en: DemoWalletPanelCopy = {
   savedLeadUnchecked: 'The document is saved. The wallet could not check its status on receipt; check again when you are online.',
   savedIssuerCertNet: 'Issuer recognised on CertNet, identifier:',
   savedIssuerCertNetUnchecked: 'Issuer looked up through CertNet, identifier:',
+  certnetTestnetNote: 'CertNet here is a test network (testnet), not a production network.',
   savedLeadCertNet: 'The document passed the checks: the signature matches the issuer\'s key on CertNet, the issuer is recognised for this kind of document and the document is valid.',
   savedLeadCertNetUnchecked: 'The document is saved but not fully checked: CertNet or the issuer was not answering on receipt. Check again later.',
   viewDocument: 'View document',

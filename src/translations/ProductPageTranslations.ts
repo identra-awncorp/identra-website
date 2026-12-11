@@ -72,6 +72,8 @@ export interface ProductPageCopy {
   reasons: Record<ProductReasonKey, string>;
   deviceTitle: string;
   deviceBody: string;
+  /** Under the verdict of a DID-signed record when the build's CertNet network is the test network. */
+  certnetTestnetNote: string;
   /** deviceBody for a chain signed on the DID path (its signers are looked up on CertNet). */
   deviceBodyCertnet: string;
   deviceNote: string;
@@ -142,6 +144,7 @@ const vi: ProductPageCopy = {
   extraStage: 'Bước thừa',
   signedBy: 'Bên ký',
   signerDid: 'Mã định danh trên CertNet',
+  certnetTestnetNote: 'Các bên ký được tra trên CertNet, sổ đăng ký nơi cấp. CertNet ở đây là mạng thử nghiệm (testnet), chưa phải mạng chính thức.',
   certnetNameNote: 'Tên do bên công nhận ghi trên CertNet.',
   testBuildMarker: 'Bản dựng kiểm thử: CertNet trên trang này là bản giả lập để chạy thử, nên mọi kết quả qua CertNet ở đây không có giá trị thật.',
   when: 'Thời điểm',
@@ -287,6 +290,7 @@ const en: ProductPageCopy = {
   extraStage: 'Extra step',
   signedBy: 'Signed by',
   signerDid: 'Identifier on CertNet',
+  certnetTestnetNote: 'The signers are looked up on CertNet, an issuer registry. CertNet here is a test network (testnet), not a production network.',
   certnetNameNote: 'Name as written on CertNet by the recognising body.',
   testBuildMarker: 'Test build: CertNet on this page is a stand-in for testing, so no CertNet result here counts for anything.',
   when: 'When',

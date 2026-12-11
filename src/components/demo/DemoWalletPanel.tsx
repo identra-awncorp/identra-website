@@ -694,6 +694,7 @@ export function SavedIssuer({ screen, copy, vct, locale }: { screen: Extract<Wal
           </div>
           {screen.issuerDisplayName && <p className="type-body-sm text-center text-slate-600">{copy.issuerNameNote}</p>}
           <p className="type-body text-center text-slate-700">{screen.checked ? copy.savedLeadCertNet : copy.savedLeadCertNetUnchecked}</p>
+          {screen.issuerDid.split(':')[2] === 'testnet' && <p className="type-body-sm text-center text-slate-600" data-testid="wallet-certnet-testnet">{copy.certnetTestnetNote}</p>}
           {vct && locale && <CertNetRecordLinks did={screen.issuerDid} vcType={vct} language={locale} />}
         </>
       ) : (

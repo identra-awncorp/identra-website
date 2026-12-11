@@ -226,7 +226,7 @@ const vi: DiplomaGuidedDemoPageCopy = {
   ],
   happenedRevoke: [
     'Trường đánh dấu bản này trong danh sách thu hồi có chữ ký. Không ai phải báo riêng cho nhà tuyển dụng.',
-    'Lần kiểm sau, nhà tuyển dụng đọc danh sách đó và thấy ngay. Bên kiểm tra khác dùng bản lưu tạm có thể chậm tới 15 phút.',
+    'Cả ví và nhà tuyển dụng đều đọc danh sách đó: ví thấy bằng đã bị thu hồi thì không gửi đi; nếu bằng vẫn được gửi, nhà tuyển dụng thấy ngay và từ chối. Bên kiểm tra khác dùng bản lưu tạm có thể chậm tới 15 phút.',
     'Không ai xóa hay sửa được ví của bạn từ xa: bằng vẫn nằm trong ví, chỉ là không còn qua kiểm tra.',
   ],
   contactsTitle: 'Điều vừa xảy ra: ai đã liên lạc với ai',
@@ -293,7 +293,7 @@ const vi: DiplomaGuidedDemoPageCopy = {
   endPoints: [
     'Trường cấp bằng có chữ ký số vào ví của bạn. Bằng nằm trong ví của bạn, không cần hỏi lại trường mỗi lần dùng.',
     'Bạn chọn đúng những thông tin gửi đi, và nhà tuyển dụng tự kiểm tra được bằng là thật.',
-    'Khi một bản bị thu hồi, lần kiểm tra kế tiếp thấy ngay và từ chối; bằng cấp của bạn không bị xóa.',
+    'Khi một bản bị thu hồi, lần dùng kế tiếp bị chặn ngay: ví không gửi đi, hoặc nhà tuyển dụng từ chối; bằng cấp của bạn không bị xóa.',
   ],
   endRootTitle: 'Chứng thư gốc mà ví và nhà tuyển dụng tin',
   endRootBody: 'Mọi chữ ký trong demo truy về chứng thư gốc DEMO này. Dấu vân tay SHA-256:',
@@ -438,7 +438,7 @@ const en: DiplomaGuidedDemoPageCopy = {
   ],
   happenedRevoke: [
     'The university marked this copy in its signed revocation list. Nobody had to tell the employer.',
-    'At the next check the employer reads that list and sees it at once. Other verifiers using a cached copy may take up to 15 minutes.',
+    'Both the wallet and the employer read that list: the wallet sees the degree was revoked and does not send it; if it were sent anyway, the employer would see it at once and refuse it. Other verifiers using a cached copy may take up to 15 minutes.',
     'Nobody can delete or change your wallet remotely: the copy is still in the wallet, it simply no longer passes the checks.',
   ],
   contactsTitle: 'What just happened: who contacted whom',
@@ -505,7 +505,7 @@ const en: DiplomaGuidedDemoPageCopy = {
   endPoints: [
     'The university put a digitally signed diploma into your wallet. It stays with you; nobody has to ask the university each time it is used.',
     'You chose exactly what to send, and the employer checked by itself that the diploma is genuine.',
-    'Once the copy was revoked, the next check saw it at once and refused it; your degree itself is not cancelled.',
+    'Once the copy was revoked, its next use was stopped at once: the wallet did not send it, or the employer refused it; your degree itself is not cancelled.',
   ],
   endRootTitle: 'The root certificate the wallet and the employer trust',
   endRootBody: 'Every signature in this demo traces back to this DEMO root certificate. SHA-256 fingerprint:',

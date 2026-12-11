@@ -185,10 +185,12 @@ export interface ProductPageViewProps {
   certnetTestBuild?: boolean;
   /** Where "Check on CertNet" links point; this build's gateway when absent (render tests pass one). */
   certnetGateway?: string | null;
+  /** The CertNet network of this build: on `testnet` the verdict says the registry is a test network. */
+  certnetNetwork?: string;
 }
 
 /** Everything the shopper sees, from props only (render-tested without a browser). */
-export function ProductPageView({ locale, onLocaleChange, product, phase, model, onRecheck, headingRef, root = null, certnetTestBuild = CERTNET_TEST_BUILD, certnetGateway }: ProductPageViewProps) {
+export function ProductPageView({ locale, onLocaleChange, product, phase, model, onRecheck, headingRef, root = null, certnetTestBuild = CERTNET_TEST_BUILD, certnetGateway, certnetNetwork = CERTNET_CONFIG?.network }: ProductPageViewProps) {
   const copy = PRODUCT_PAGE_TRANSLATIONS[locale];
   const done = phase === 'done' ? model : null;
   const checked = done?.kind === 'checked' ? done : null;
@@ -254,6 +256,7 @@ export function ProductPageView({ locale, onLocaleChange, product, phase, model,
             <div className="min-w-0 flex-1 space-y-2">
               <h1 ref={headingRef} tabIndex={-1} className={`${verdict.tone === 'positive' || verdict.tone === 'negative' || verdict.tone === 'progress' ? 'type-section-title-compact' : 'type-featured-title'} outline-none`}>{verdict.title}</h1>
               <p className={verdict.tone === 'plain' || verdict.tone === 'neutral' ? 'type-body' : 'type-lead'}>{verdict.body}</p>
+              {didPath && certnetNetwork === 'testnet' && checked?.verdict !== 'unchecked' && <p className="type-body" data-testid="product-certnet-testnet">{copy.certnetTestnetNote}</p>}
               {verdict.tone === 'negative' && <p className="type-body" data-testid="product-failed-advice">{copy.failedAdvice}</p>}
               {/* One button, always in this place while a result exists: a recheck keeps it (busy) and its focus. */}
               {showActions && (
@@ -287,9 +290,10 @@ export function ProductPageView({ locale, onLocaleChange, product, phase, model,
               <p className={`type-body mt-2 text-slate-700 ${apiText}`} data-testid="product-signers">
                 {copy.signersLabel}
                 {': '}
+                {/* A DID signer takes two lines (name, then its DID): one signer per line, no separating commas. */}
                 {signers.map((signer, index) => (
-                  <span key={signer.key}>
-                    {index > 0 && ', '}
+                  <span key={signer.key} className={didPath ? 'mt-1 block' : undefined}>
+                    {!didPath && index > 0 && ', '}
                     {signer.node}
                   </span>
                 ))}

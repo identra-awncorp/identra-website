@@ -616,8 +616,8 @@ const didView = (kinds: DidKind[]): ProductView => {
   } as unknown as ProductChainResult;
   return { state: 'ok', gtin: GTIN, serial: 'SN-2026-100001', verifiedAt: new Date(fixture.now).toISOString(), result };
 };
-const renderDidPage = (model: ProductPageModel, locale: ProductLocale = 'vi', certnetTestBuild = false) =>
-  renderToStaticMarkup(createElement(ProductPageView, { locale, onLocaleChange: () => {}, product: { gtin: GTIN, serial: 'SN-2026-100001' }, phase: 'done', model, onRecheck: () => {}, root: { fingerprint: 'AA:BB', downloadPath: '/trust/identra-root-ca.pem' }, certnetTestBuild, certnetGateway: GATEWAY }));
+const renderDidPage = (model: ProductPageModel, locale: ProductLocale = 'vi', certnetTestBuild = false, certnetNetwork = 'local') =>
+  renderToStaticMarkup(createElement(ProductPageView, { locale, onLocaleChange: () => {}, product: { gtin: GTIN, serial: 'SN-2026-100001' }, phase: 'done', model, onRecheck: () => {}, root: { fingerprint: 'AA:BB', downloadPath: '/trust/identra-root-ca.pem' }, certnetTestBuild, certnetGateway: GATEWAY, certnetNetwork }));
 const AMBER = /\b(bg-amber-50|bg-amber-100)\b/;
 
 test('DID chain verified: green, each stage names the CertNet name with its note, the full DID and "Check on CertNet" for its own stage type', () => {
@@ -639,6 +639,11 @@ test('DID chain verified: green, each stage names the CertNet name with its note
   const summary = html.slice(html.indexOf('data-testid="product-signers"'), html.indexOf('</p>', html.indexOf('data-testid="product-signers"')));
   assert.ok(summary.includes(`<bdi>${DID_NAMES[0]}</bdi>`), 'the identity card names the DID signers by their CertNet names');
   assert.ok(summary.includes(`data-testid="product-summary-signer-did">${DIDS[0]}</span>`) && summary.includes('break-all'), 'and shows each one\'s full DID, wrapping');
+  // UX2-003: DID signers one per line (name over DID), no comma left at the start of the next line.
+  assert.ok(!summary.includes(', ') && (summary.match(/class="mt-1 block"/g) ?? []).length === 3, 'one signer per line, no separating commas');
+  // UX2-002: on the test network the verdict says so; on another network it does not.
+  assert.ok(!html.includes('data-testid="product-certnet-testnet"'), 'no testnet note off the test network');
+  assert.ok(renderDidPage(model, 'vi', false, 'testnet').includes(`data-testid="product-certnet-testnet">${vi.certnetTestnetNote}</p>`), 'the testnet note under the verdict');
   // The device panel speaks of CertNet, not of Identra's root (which anchors no DID signer).
   assert.ok(html.includes(vi.deviceBodyCertnet) && !html.includes(vi.deviceBody));
   assert.ok(!html.includes('AA:BB') && !html.includes(vi.rootLinkLead));

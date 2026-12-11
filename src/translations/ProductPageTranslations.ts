@@ -63,6 +63,8 @@ export interface ProductPageCopy {
   where: string;
   description: string;
   outcomes: Record<StageOutcome, string>;
+  /** Pill of a DID-signed step whose signer was found and verified but is not recognised on CertNet for its stage. */
+  outcomeSignerNotRecognised: string;
   missingMessage: string;
   checksToggle: string;
   checkOutcomes: Record<ProductCheckOutcome, string>;
@@ -155,6 +157,7 @@ const vi: ProductPageCopy = {
     failed: 'Không hợp lệ',
     missing: 'Chưa có',
   },
+  outcomeSignerNotRecognised: 'Bên ký chưa được công nhận cho công đoạn này',
   missingMessage: 'Công đoạn này chưa diễn ra hoặc chưa được ghi nhận.',
   checksToggle: 'Các bước kiểm tra',
   checkOutcomes: { passed: 'Đạt', failed: 'Không đạt', unchecked: 'Chưa kiểm tra được', skipped: 'Chưa kiểm tra' },
@@ -299,6 +302,7 @@ const en: ProductPageCopy = {
     failed: 'Not valid',
     missing: 'Not yet',
   },
+  outcomeSignerNotRecognised: 'Signer not recognised for this stage',
   missingMessage: 'This stage has not happened or has not been recorded yet.',
   checksToggle: 'Checks',
   checkOutcomes: { passed: 'Passed', failed: 'Failed', unchecked: 'Could not check', skipped: 'Not checked' },

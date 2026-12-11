@@ -102,6 +102,9 @@ export default function ProductStageItem({ row, copy, locale, isLast, quietUnche
     : row.outcome === 'missing' ? copy.missingMessage
       : copy.reasons[row.reasonKey ?? 'UNKNOWN'];
   const style = OUTCOME_STYLE[row.outcome];
+  // The signer's DID was found and the signature held; only CertNet's recognition for this stage is missing.
+  const passed = (label: string) => row.checks.some((check) => check.labelKey === label && check.outcome === 'passed');
+  const signerNotRecognised = row.reasonKey === 'CERTNET_ISSUER_NOT_TRUSTED' && passed('did_resolution') && passed('signature');
   return (
     <li data-outcome={row.outcome} className="relative flex gap-4 pb-8 last:pb-0">
       {!isLast && <span aria-hidden="true" className="absolute left-4 top-9 h-[calc(100%-2.5rem)] w-px -translate-x-1/2 bg-slate-200" />}
@@ -109,8 +112,8 @@ export default function ProductStageItem({ row, copy, locale, isLast, quietUnche
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h3 className="type-card-title text-[#0F1E36]">{title}</h3>
-          <span className={`type-body-sm inline-flex flex-none whitespace-nowrap rounded-full border px-2.5 py-0.5 font-semibold ${style.pill}`}>
-            {copy.outcomes[row.outcome]}
+          <span className={`type-body-sm inline-flex rounded-full border px-2.5 py-0.5 font-semibold ${signerNotRecognised ? 'min-w-0' : 'flex-none whitespace-nowrap'} ${style.pill}`}>
+            {signerNotRecognised ? copy.outcomeSignerNotRecognised : copy.outcomes[row.outcome]}
           </span>
         </div>
         {message && <p className={`type-body ${style.text}`}>{message}</p>}

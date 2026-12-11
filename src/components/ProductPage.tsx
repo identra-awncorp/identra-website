@@ -207,13 +207,18 @@ export function ProductPageView({ locale, onLocaleChange, product, phase, model,
   const quietUnchecked = checked !== null && checked.verdict === 'unchecked' && checked.uncheckedCause !== 'status';
   const showLimits = checked !== null && (checked.verdict === 'verified' || checked.verdict === 'in_progress');
   // What the product is, before its numbers: only from events the SDK hands out (their signer is recognised).
-  // A DID signer is named by what CertNet records for it, else by its DID.
+  // A DID signer is named by what CertNet records for it, always with its full DID (a name alone could be copied).
   const allRows = checked ? [...checked.rows, ...checked.extraRows] : [];
   const productionRow = checked?.rows.find((row) => row.stage === 'san_xuat');
   const production = productionRow?.event ?? productionRow?.didEvent ?? null;
   const signers = allRows.flatMap((row) => (row.event
     ? [{ key: row.event.issuer.maToChuc, node: <IdentraOrganisationName maToChuc={row.event.issuer.maToChuc} serverName={row.event.issuer.ten} language={locale} /> }]
-    : row.didEvent ? [{ key: row.didEvent.issuerDid, node: <bdi>{truncateText(row.didEvent.issuerDisplayName ?? row.didEvent.issuerDid)}</bdi> }] : []))
+    : row.didEvent ? [{ key: row.didEvent.issuerDid, node: (
+      <>
+        {row.didEvent.issuerDisplayName && <bdi>{truncateText(row.didEvent.issuerDisplayName)}</bdi>}
+        <span className="block break-all font-mono text-sm text-slate-900" translate="no" data-testid="product-summary-signer-did">{row.didEvent.issuerDid}</span>
+      </>
+    ) }] : []))
     .filter((signer, index, all) => all.findIndex((other) => other.key === signer.key) === index);
   const didPath = checked?.didPath === true;
 

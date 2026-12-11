@@ -636,7 +636,9 @@ test('DID chain verified: green, each stage names the CertNet name with its note
   }
   assert.equal((html.match(/data-testid="certnet-record-links"/g) ?? []).length, 3);
   assert.equal((html.match(new RegExp(vi.certnetNameNote, 'g')) ?? []).length, 3);
-  assert.ok(html.includes(`${vi.signersLabel}: <span><bdi>${DID_NAMES[0]}</bdi></span>`), 'the identity card names the DID signers by their CertNet names');
+  const summary = html.slice(html.indexOf('data-testid="product-signers"'), html.indexOf('</p>', html.indexOf('data-testid="product-signers"')));
+  assert.ok(summary.includes(`<bdi>${DID_NAMES[0]}</bdi>`), 'the identity card names the DID signers by their CertNet names');
+  assert.ok(summary.includes(`data-testid="product-summary-signer-did">${DIDS[0]}</span>`) && summary.includes('break-all'), 'and shows each one\'s full DID, wrapping');
   // The device panel speaks of CertNet, not of Identra's root (which anchors no DID signer).
   assert.ok(html.includes(vi.deviceBodyCertnet) && !html.includes(vi.deviceBody));
   assert.ok(!html.includes('AA:BB') && !html.includes(vi.rootLinkLead));
@@ -673,6 +675,13 @@ test('DID wrong stage: ISSUER_NOT_TRUSTED on the CertNet path is red "not recogn
   const step = renderRow(model.rows[1]!);
   assert.ok(!step.includes('certnet-record-links') && !step.includes('product-signer-did'), 'no signer from an unrecognised step');
   assert.match(step, /data-check="failed"[^>]*>[\s\S]*?Bên ký được công nhận trên CertNet cho công đoạn này/);
+  // The DID was found and the signature held, so the pill must not say the signer is unknown.
+  assert.deepEqual([stepsOf(step)[0]!.pill, vi.outcomeSignerNotRecognised], ['Bên ký chưa được công nhận cho công đoạn này', 'Bên ký chưa được công nhận cho công đoạn này']);
+  assert.equal(renderRow(model.rows[1]!, 'en').includes('Signer not recognised for this stage'), true);
+  assert.ok(!step.includes('Không rõ bên ký'));
+  // Without the passed DID and signature checks the plain "unknown signer" pill stays.
+  const unproven: StageRow = { ...model.rows[1]!, checks: model.rows[1]!.checks.map((c) => (c.labelKey === 'signature' ? { ...c, outcome: 'failed' as const } : c)) };
+  assert.equal(stepsOf(renderRow(unproven))[0]!.pill, 'Không rõ bên ký');
 });
 
 test('CertNet not answering (DID document or registry): amber "could not check" naming CertNet, never green, never red', () => {
